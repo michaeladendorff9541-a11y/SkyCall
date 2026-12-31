@@ -61,6 +61,7 @@ export default function App() {
   const [quickAdding,setQuickAdding] = useState('');
   const [invite,setInvite] = useState('');
   const [inviteBusy,setInviteBusy] = useState(false);
+  const [inviteCode,setInviteCode] = useState('');
   const [country,setCountry] = useState(() => localStorage.getItem('skycall-country') || 'IN');
   const [guideOpen,setGuideOpen] = useState(false);
   const [guideStep,setGuideStep] = useState(0);
@@ -375,35 +376,43 @@ export default function App() {
   }
   async function makeInvite() {
     if (inviteBusy) return;
-    setInviteBusy(true); setNotice('');
+    setInviteBusy(true);
+    setNotice('Creating your invite code…');
     try {
       const {data,error}=await supabase.rpc('create_wishlist_invite');
       if (error) throw error;
       if (typeof data !== 'string' || !data.trim()) throw new Error('SkyCall did not receive an invite code. Please try again.');
-      const message = 'Join my SkyCall shared wishlist with this invite code: ' + data;
-      if (typeof navigator.share === 'function') {
-        try {
-          await navigator.share({ title: 'Join me on SkyCall', text: message });
-          setNotice('Your SkyCall invite is ready to share. Code: ' + data);
-          return;
-        } catch (shareError) {
-          if (shareError?.name === 'AbortError') {
-            setNotice('Invite created. You can still copy this code: ' + data);
-            return;
-          }
-        }
-      }
-      try {
-        if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
-        await navigator.clipboard.writeText(data);
-        setNotice('Invite code copied: ' + data);
-      } catch {
-        setNotice('Invite created. Copy this code and send it to the other person: ' + data);
-      }
+      setInviteCode(data.trim());
+      setNotice('');
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Could not create an invite. Please try again.');
+      setNotice(error instanceof Error ? 'Invite could not be created: ' + error.message : 'Invite could not be created. Please try again.');
     } finally {
       setInviteBusy(false);
+    }
+  }
+
+  async function copyInviteCode() {
+    const message = 'Join my SkyCall shared wishlist with this invite code: ' + inviteCode;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(message);
+      setNotice('Invite message copied. Send it to the person you want to invite.');
+    } catch {
+      setNotice('Copy this invite code and send it to the other person: ' + inviteCode);
+    }
+  }
+
+  async function shareInviteCode() {
+    const message = 'Join my SkyCall shared wishlist with this invite code: ' + inviteCode;
+    if (typeof navigator.share !== 'function') {
+      await copyInviteCode();
+      return;
+    }
+    try {
+      await navigator.share({ title: 'Join me on SkyCall', text: message });
+      setNotice('Your SkyCall invite is ready to share.');
+    } catch (error) {
+      if (error?.name !== 'AbortError') setNotice('Sharing is unavailable here. Use Copy invite instead.');
     }
   }
   const visible=useMemo(()=>products.filter(p=>{
@@ -485,6 +494,8 @@ export default function App() {
         <p className="hearts-footnote">Your first new wishlist item each UTC day has a 20% discovery chance. If a heart appears, its rarity is random: Common 65%, Rare 23%, Epic 10%, Legendary 2%. Gifts transfer ownership only after the recipient accepts.</p>
       </section>
       {notice&&<div className="notice banner">{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
+      {inviteCode&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setInviteCode('')}}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="invite-title"><div className="modal-head"><div><p className="eyebrow">A LITTLE SPACE TO SHARE</p><h2 id="invite-title">Your SkyCall invite</h2></div><button className="icon-button" onClick={()=>setInviteCode('')} aria-label="Close invite"><X size={18}/></button></div><p className="muted">Send this code to the person you want to share your wishlist with.</p><p className="invite-code" aria-label="Invite code">{inviteCode}</p><div className="form-footer"><button className="secondary" type="button" onClick={copyInviteCode}>Copy invite</button><button className="primary" type="button" onClick={shareInviteCode}>Share invite</button></div></section></div>}
+
       <section className="shop-finder" aria-labelledby="shop-finder-title">
         <div className="shop-finder-heading">
           <div><p className="eyebrow">A LITTLE SOMETHING YOU LOVE?</p><h2 id="shop-finder-title">Find a product and save it</h2><p className="shop-finder-copy">Search by photo with Google Lens or use a simple product term at supported shops.</p></div>
