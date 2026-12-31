@@ -1340,3 +1340,7 @@ body {
  .incoming-heart { flex-wrap:wrap; }
  .incoming-heart div { min-width:calc(100% - 45px); }
 }
+
+
+/* Signed-in update announcement and manual refresh */
+.update-announcement{display:flex;align-items:flex-start;gap:14px;margin:0 0 22px;padding:18px 19px;border:1px solid #e5d7c5;border-radius:17px;background:linear-gradient(115deg,#fffaf2,#f3e9df);box-shadow:0 8px 24px #67533b0a}.update-announcement-icon{display:grid;flex:0 0 40px;width:40px;height:40px;place-items:center;border-radius:14px;background:#eadccd;color:#94765a}.update-announcement-copy{flex:1;min-width:0}.update-announcement-copy .eyebrow{margin:0 0 5px}.update-announcement-copy h2{margin:0 0 5px;color:#51463b;font:700 17px Manrope,sans-serif}.update-announcement-copy p:last-child{margin:0;color:#82796d;font-size:12px;line-height:1.55}.update-app-button{display:inline-flex;align-items:center;gap:7px;border:1px solid #ded4c5;border-radius:10px;background:#f8f4ed;color:#75624d;padding:9px 11px;font-size:11px;font-weight:700}.update-app-button:disabled{opacity:.65;cursor:wait}.update-app-button:hover{background:#eee6da}@media(max-width:560px){.update-app-button{padding:8px}.update-app-button span{display:none}.update-announcement{padding:15px 13px;gap:10px}.update-announcement-icon{flex-basis:34px;width:34px;height:34px}.update-announcement-copy h2{font-size:15px}}
