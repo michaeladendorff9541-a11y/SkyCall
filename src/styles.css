@@ -377,6 +377,40 @@ body {
   font-size: 23px;
 }
 
+.country-picker {
+  display: inline-flex;
+}
+
+.country-picker select {
+  max-width: 180px;
+  min-height: 38px;
+  padding: 0 30px 0 12px;
+  border: 1px solid #e2d7c9;
+  border-radius: 11px;
+  outline: none;
+  background: #fffdf9;
+  color: #75624d;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.country-picker select:focus {
+  border-color: #b89b7b;
+  box-shadow: 0 0 0 3px #b89b7b20;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .main-content footer {
   padding-top: 42px;
 }
@@ -418,6 +452,16 @@ body {
 
   .invite-button {
     min-height: 44px;
+  }
+
+  .top-actions {
+    gap: 6px;
+  }
+
+  .country-picker select {
+    max-width: 145px;
+    padding-left: 9px;
+    font-size: 10px;
   }
 
   .toolbar {

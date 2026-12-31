@@ -26,6 +26,7 @@ Open the local URL shown by Vite.
 ## 4. Use
 - Create an account with email and password.
 - The first account automatically gets an `Our Wishlist`.
+- Choose India (INR), Australia (AUD), or South Africa (ZAR) from the country selector. The selection is saved on that device and controls wishlist price formatting and the currency shown when adding items.
 - Tap **Invite her** to create and share an invite code (valid for 30 days).
 - Your girlfriend creates her own account and enters that code under **Already have an invite?**
 - Both accounts can add, edit, mark purchased, and remove items.
