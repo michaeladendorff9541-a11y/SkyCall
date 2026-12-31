@@ -110,3 +110,8 @@ revoke all on function public.is_wishlist_member(uuid) from public, anon;
 grant execute on function public.create_wishlist_invite() to authenticated;
 grant execute on function public.join_wishlist_with_code(text) to authenticated;
 grant execute on function public.is_wishlist_member(uuid) to authenticated;
+
+-- Allow signed-in app users to reach these tables; RLS policies still scope rows.
+grant select, insert on public.wishlists to authenticated;
+grant select, insert on public.wishlist_members to authenticated;
+grant select, insert, update, delete on public.products to authenticated;
