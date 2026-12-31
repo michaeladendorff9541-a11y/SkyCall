@@ -64,6 +64,12 @@ export default function App() {
   const [guideStep,setGuideStep] = useState(0);
   const [firstGuide,setFirstGuide] = useState(false);
   const [cozyIntroOpen,setCozyIntroOpen] = useState(false);
+  const [hearts,setHearts] = useState([]);
+  const [incomingHearts,setIncomingHearts] = useState([]);
+  const [collaborators,setCollaborators] = useState([]);
+  const [heartRecipient,setHeartRecipient] = useState({});
+  const [heartBusy,setHeartBusy] = useState('');
+  const [heartNotice,setHeartNotice] = useState('');
 
   function changeCountry(event) {
     const selected = event.target.value;
@@ -164,6 +170,7 @@ export default function App() {
         .order('created_at',{ascending:false});
       if (productsError) throw productsError;
       setProducts(items || []);
+      await refreshHearts(activeWishlist.id);
     } catch (error) {
       setNotice(`SkyCall could not load your wishlist: ${error instanceof Error ? error.message : 'Please try again.'}`);
       setWishlist(null);
@@ -171,6 +178,60 @@ export default function App() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function refreshHearts(wishlistId=wishlist?.id) {
+    if (!wishlistId || !supabase) return;
+    try {
+      const {data,error}=await supabase.rpc('get_my_skycall_hearts',{p_wishlist_id:wishlistId});
+      if (error) throw error;
+      setHearts(data?.hearts||[]);
+      setIncomingHearts(data?.incoming||[]);
+      setCollaborators(data?.collaborators||[]);
+    } catch(error) {
+      setHeartNotice(error instanceof Error?error.message:'Could not load SkyCall Hearts.');
+    }
+  }
+
+  async function checkHeartDiscovery(product) {
+    if (!product?.id) return;
+    try {
+      const {data,error}=await supabase.rpc('get_my_heart_discovery',{p_product_id:product.id});
+      if (error) throw error;
+      if (data?.won) {
+        setHeartNotice('A little surprise! You found '+data.name+' — '+data.rarity+'. “'+data.note+'”');
+        await refreshHearts(product.wishlist_id);
+      }
+    } catch(error) {
+      setHeartNotice(error instanceof Error?error.message:'Your item was saved, but the heart discovery could not be checked.');
+    }
+  }
+
+  async function sendHeart(heartId) {
+    const recipientId=heartRecipient[heartId];
+    if (!recipientId || !wishlist || heartBusy) return;
+    setHeartBusy(heartId); setHeartNotice('');
+    try {
+      const {error}=await supabase.rpc('send_skycall_heart',{p_heart_id:heartId,p_recipient_id:recipientId,p_wishlist_id:wishlist.id});
+      if (error) throw error;
+      setHeartNotice('Your heart is on its way. It will transfer when they accept it.');
+      await refreshHearts(wishlist.id);
+    } catch(error) {
+      setHeartNotice(error instanceof Error?error.message:'Could not send this heart.');
+    } finally { setHeartBusy(''); }
+  }
+
+  async function respondToHeart(giftId,accept) {
+    if (heartBusy) return;
+    setHeartBusy(giftId); setHeartNotice('');
+    try {
+      const {error}=await supabase.rpc('respond_skycall_heart_gift',{p_gift_id:giftId,p_accept:accept});
+      if (error) throw error;
+      setHeartNotice(accept?'A heart has joined your collection.':'Gift declined.');
+      await refreshHearts(wishlist.id);
+    } catch(error) {
+      setHeartNotice(error instanceof Error?error.message:'Could not respond to this gift.');
+    } finally { setHeartBusy(''); }
   }
 
   async function authenticate(e) {
@@ -214,6 +275,7 @@ export default function App() {
       else {
         setProducts(old=>[data,...old]);
         setShopQuery('');
+        await checkHeartDiscovery(data);
         setNotice(`Added “${name}” to your wishlist. You can add a photo or budget by editing it.`);
       }
     } catch (error) {
@@ -243,7 +305,7 @@ export default function App() {
         ? await supabase.from('products').update(payload).eq('id',editing.id).select().single()
         : await supabase.from('products').insert(payload).select().single();
       if (result.error) setNotice(result.error.message);
-      else { setProducts(old=>editing?old.map(p=>p.id===editing.id?result.data:p):[result.data,...old]); setShowForm(false); }
+      else { setProducts(old=>editing?old.map(p=>p.id===editing.id?result.data:p):[result.data,...old]); setShowForm(false); if(!editing) await checkHeartDiscovery(result.data); }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Could not save this item. Please try again.');
     } finally {
@@ -340,6 +402,13 @@ export default function App() {
     <header className="topbar"><Brand/><div className="top-actions"><button className="guide-button" onClick={showGuide} aria-label="Show SkyCall guide"><CircleHelp size={17}/><span>Guide</span></button><label className="country-picker"><span className="sr-only">Your country and currency</span><select aria-label="Your country and currency" value={country} onChange={changeCountry}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><span className="user-email">{session.user.email}</span><button className="icon-button" title="Sign out" onClick={()=>supabase.auth.signOut()}><LogOut size={18}/></button></div></header>
     <main className="main-content">
       <section className="welcome"><div><p className="eyebrow">YOUR SHARED SPACE</p><h1>{wishlist?.name||'Our Wishlist'}<Heart className="heading-heart" size={25}/></h1><p className="muted">A little place for all I want.</p></div><button className="invite-button" onClick={makeInvite} disabled={inviteBusy}><Users size={17}/> {inviteBusy?'Creating…':'Invite someone'}</button></section>
+      <section className="hearts-panel" aria-labelledby="hearts-title">
+        <div className="hearts-heading"><div><p className="eyebrow">LITTLE THINGS, MEANINGFUL FEELINGS</p><h2 id="hearts-title"><Heart size={20}/> SkyCall Hearts</h2><p className="muted">Find a little love note while adding something to your wishlist.</p></div><span className="hearts-count">{hearts.length} collected</span></div>
+        {heartNotice&&<p className="heart-notice" role="status">{heartNotice}<button className="text-button" onClick={()=>setHeartNotice('')} aria-label="Dismiss heart message"><X size={14}/></button></p>}
+        {incomingHearts.length>0&&<div className="incoming-hearts"><h3>Hearts sent to you</h3>{incomingHearts.map(g=><article className="incoming-heart" key={g.gift_id}><span className="heart-glyph" style={{color:g.color}}>♥</span><div><strong>{g.name}</strong><span>{g.rarity} · “{g.note}”</span></div><button className="primary" disabled={Boolean(heartBusy)} onClick={()=>respondToHeart(g.gift_id,true)}>{heartBusy===g.gift_id?'…':'Accept'}</button><button className="text-button" disabled={Boolean(heartBusy)} onClick={()=>respondToHeart(g.gift_id,false)}>Decline</button></article>)}</div>}
+        {hearts.length===0?<p className="hearts-empty">Your collection is waiting for its first little heart. Add something new to your wishlist for a chance to find one.</p>:<div className="hearts-grid">{hearts.map(h=><article className="heart-item" key={h.id}><span className="heart-glyph" style={{color:h.color}}>♥</span><strong>{h.name}</strong><span className={'heart-rarity rarity-'+h.rarity}>{h.rarity}</span><p>“{h.note}”</p>{collaborators.length>0&&<div className="heart-gift-controls"><select aria-label={'Choose recipient for '+h.name} value={heartRecipient[h.id]||''} onChange={e=>setHeartRecipient(old=>({...old,[h.id]:e.target.value}))}><option value="">Send to a collaborator…</option>{collaborators.map((c,i)=><option key={c.user_id} value={c.user_id}>Collaborator {i+1}</option>)}</select><button className="soft-button" disabled={!heartRecipient[h.id]||Boolean(heartBusy)} onClick={()=>sendHeart(h.id)}>{heartBusy===h.id?'Sending…':'Gift this heart'}</button></div>}</article>)}</div>}
+        <p className="hearts-footnote">A discovery chance is available once per day, on the first new wishlist item you add. Gifts transfer ownership only after the recipient accepts.</p>
+      </section>
       {notice&&<div className="notice banner">{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
       <section className="shop-finder" aria-labelledby="shop-finder-title">
         <div className="shop-finder-heading">
