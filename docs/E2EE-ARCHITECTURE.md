@@ -2,9 +2,19 @@
 
 ## Status
 
-**Messaging remains disabled. No end-to-end encryption is implemented yet.**
+**End-to-end encryption is not implemented yet. Temporary plaintext messaging is enabled for limited tester use only.**
 
-The old Supabase plaintext message read/write policies were removed in the shared Supabase project. Existing rows were preserved and are not encrypted. The legacy plaintext insert function has also been removed from the client.
+A persistent warning is displayed in the chat interface. Users are told that messages are not end-to-end encrypted and are advised to keep personal information to a minimum. This temporary mode is not suitable for confidential conversations.
+
+The shared Supabase project has a dedicated `is_temporary` marker. Authenticated users can read and insert only temporary messages in conversations where they are members, and senders must match the authenticated user. Existing rows default to `is_temporary = false` and remain inaccessible to ordinary clients; they are not encrypted and are not shown in the temporary chat UI.
+
+## Temporary tester mode
+
+- Chat is available only on the feature branch until explicitly approved for production.
+- Temporary messages are plaintext in Supabase and must not contain sensitive or confidential information.
+- Row Level Security requires authenticated conversation membership for reads and inserts, and requires `sender_id = auth.uid()`.
+- Only rows with `is_temporary = true` are exposed through client policies. Historical rows remain hidden.
+- This mode is for feature testing, not a substitute for E2EE. Remove or migrate it only after a deliberate release decision.
 
 ## Approved architecture
 
