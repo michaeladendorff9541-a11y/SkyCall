@@ -593,3 +593,96 @@ create index if not exists wishlist_members_user_idx on public.wishlist_members(
 create index if not exists wishlists_created_by_idx on public.wishlists(created_by);
 
 notify pgrst, 'reload schema';
+
+-- Keep privileged wishlist operations private; expose only invoker wrappers.
+create or replace function private.is_wishlist_member(p_wishlist_id uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.wishlist_members m
+    where m.wishlist_id = p_wishlist_id and m.user_id = auth.uid()
+  );
+$$;
+
+create or replace function private.create_wishlist_invite()
+returns text language plpgsql security definer set search_path = ''
+as $$
+declare v_wishlist_id uuid; v_code text;
+begin
+  if auth.uid() is null then raise exception 'Please sign in first'; end if;
+  select m.wishlist_id into v_wishlist_id
+  from public.wishlist_members m where m.user_id=auth.uid()
+  order by m.created_at desc limit 1;
+  if v_wishlist_id is null then raise exception 'No wishlist found for this account'; end if;
+  v_code := upper(substr(replace(gen_random_uuid()::text,'-',''),1,10));
+  insert into public.wishlist_invites(wishlist_id,code,created_by)
+  values(v_wishlist_id,v_code,auth.uid());
+  return v_code;
+end;
+$$;
+
+create or replace function private.join_wishlist_with_code(invite_code text)
+returns uuid language plpgsql security definer set search_path = ''
+as $$
+declare v_wishlist_id uuid;
+begin
+  if auth.uid() is null then raise exception 'Please sign in first'; end if;
+  select i.wishlist_id into v_wishlist_id
+  from public.wishlist_invites i
+  where i.code=upper(trim(invite_code)) and i.expires_at>now()
+  order by i.created_at desc limit 1;
+  if v_wishlist_id is null then raise exception 'Invite code is invalid or expired'; end if;
+  insert into public.wishlist_members(wishlist_id,user_id,role)
+  values(v_wishlist_id,auth.uid(),'member')
+  on conflict(wishlist_id,user_id) do nothing;
+  return v_wishlist_id;
+end;
+$$;
+
+create or replace function public.is_wishlist_member(p_wishlist_id uuid)
+returns boolean language sql stable security invoker set search_path = ''
+as $$ select private.is_wishlist_member(p_wishlist_id); $$;
+create or replace function public.create_wishlist_invite()
+returns text language sql security invoker set search_path = ''
+as $$ select private.create_wishlist_invite(); $$;
+create or replace function public.join_wishlist_with_code(invite_code text)
+returns uuid language sql security invoker set search_path = ''
+as $$ select private.join_wishlist_with_code(invite_code); $$;
+
+revoke all on function private.is_wishlist_member(uuid) from public,anon,authenticated;
+revoke all on function private.create_wishlist_invite() from public,anon,authenticated;
+revoke all on function private.join_wishlist_with_code(text) from public,anon,authenticated;
+grant execute on function private.is_wishlist_member(uuid) to authenticated;
+grant execute on function private.create_wishlist_invite() to authenticated;
+grant execute on function private.join_wishlist_with_code(text) to authenticated;
+revoke all on function public.is_wishlist_member(uuid) from public,anon;
+revoke all on function public.create_wishlist_invite() from public,anon;
+revoke all on function public.join_wishlist_with_code(text) from public,anon;
+grant execute on function public.is_wishlist_member(uuid) to authenticated;
+grant execute on function public.create_wishlist_invite() to authenticated;
+grant execute on function public.join_wishlist_with_code(text) to authenticated;
+
+drop policy if exists "Members can update their wishlists" on public.wishlists;
+drop policy if exists "Signed-in users can create a wishlist" on public.wishlists;
+drop policy if exists "Authenticated users can create wishlists" on public.wishlists;
+create policy "Authenticated users can create wishlists"
+on public.wishlists for insert to authenticated
+with check (created_by = (select auth.uid()));
+
+drop policy if exists "Users can view their own hearts" on public.skycall_user_hearts;
+create policy "Users can view their own hearts"
+on public.skycall_user_hearts for select to authenticated
+using (owner_id = (select auth.uid()));
+drop policy if exists "Users can view their own daily rolls" on public.skycall_heart_daily_rolls;
+create policy "Users can view their own daily rolls"
+on public.skycall_heart_daily_rolls for select to authenticated
+using (user_id = (select auth.uid()));
+drop policy if exists "Gift participants can view gifts" on public.skycall_heart_gifts;
+create policy "Gift participants can view gifts"
+on public.skycall_heart_gifts for select to authenticated
+using (sender_id = (select auth.uid()) or recipient_id = (select auth.uid()));
+
+create index if not exists skycall_hearts_source_wishlist_idx
+on public.skycall_user_hearts(source_wishlist_id);
+
+notify pgrst, 'reload schema';
