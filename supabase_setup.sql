@@ -29,6 +29,11 @@ create table if not exists public.products (
   name text not null,
   description text,
   price numeric(12,2),
+  min_price numeric(12,2),
+  max_price numeric(12,2),
+  sale_percentage integer not null default 20 check (sale_percentage between 1 and 100),
+  currency_code text not null default 'INR',
+  country_code text not null default 'IN' check (country_code in ('IN','AU','ZA')),
   product_url text,
   image_url text,
   category text default 'Wishlist',
@@ -37,6 +42,14 @@ create table if not exists public.products (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Add wishlist shopping preferences to existing product tables without losing data.
+alter table public.products
+  add column if not exists min_price numeric(12,2),
+  add column if not exists max_price numeric(12,2),
+  add column if not exists sale_percentage integer not null default 20,
+  add column if not exists currency_code text not null default 'INR',
+  add column if not exists country_code text not null default 'IN';
 
 create table if not exists public.wishlist_invites (
   id uuid primary key default gen_random_uuid(),

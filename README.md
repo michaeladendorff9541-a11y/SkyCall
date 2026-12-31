@@ -26,7 +26,9 @@ Open the local URL shown by Vite.
 ## 4. Use
 - Create an account with email and password.
 - The first account automatically gets an `Our Wishlist`.
-- Choose India (INR), Australia (AUD), or South Africa (ZAR) from the country selector. The selection is saved on that device and controls wishlist price formatting and the currency shown when adding items.
+- Choose India (INR), Australia (AUD), or South Africa (ZAR) from the country selector. The selection is saved on that device and sets the default country and currency for new wishlist items; each saved item's prices remain in its recorded currency.
+- Add a product name and optionally an image URL, a minimum/maximum budget, and a sale percentage target. Product cards offer search links to established retailers in the chosen country (India: Amazon/Flipkart; Australia: Amazon/eBay/JB Hi-Fi; South Africa: Takealot/Makro).
+- Retailer searches open their own sites; SkyCall does not automatically fetch listings, monitor prices, or send sale/push alerts in this free version.
 - Tap **Invite her** to create and share an invite code (valid for 30 days).
 - Your girlfriend creates her own account and enters that code under **Already have an invite?**
 - Both accounts can add, edit, mark purchased, and remove items.

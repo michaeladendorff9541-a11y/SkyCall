@@ -2,17 +2,32 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Heart, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
 
-const blank = { name:'', description:'', price:'', product_url:'', image_url:'', category:'Wishlist', store_location:'', status:'wanted' };
+const blank = { name:'', description:'', price:'', min_price:'', max_price:'', sale_percentage:20, currency_code:'INR', country_code:'IN', product_url:'', image_url:'', category:'Wishlist', store_location:'', status:'wanted' };
 const countries = {
   IN: { name:'India', locale:'en-IN', currency:'INR', symbol:'₹', fractionDigits:0 },
   AU: { name:'Australia', locale:'en-AU', currency:'AUD', symbol:'A$', fractionDigits:2 },
   ZA: { name:'South Africa', locale:'en-ZA', currency:'ZAR', symbol:'R', fractionDigits:2 },
 };
-const money = (n, country) => {
+const currencyInfo = (currencyCode) => Object.values(countries).find(({currency})=>currency===currencyCode) || countries.IN;
+const money = (n, currencyCode) => {
   if (n === '' || n == null) return '';
-  const {locale,currency,fractionDigits} = countries[country] || countries.IN;
+  const {locale,currency,fractionDigits} = currencyInfo(currencyCode);
   return new Intl.NumberFormat(locale,{style:'currency',currency,maximumFractionDigits:fractionDigits}).format(Number(n));
 };
+const retailerNames = {
+  IN: ['Amazon India','Flipkart'],
+  AU: ['Amazon Australia','eBay Australia','JB Hi-Fi'],
+  ZA: ['Takealot','Makro'],
+};
+function retailerLinks(country, productName) {
+  const query=encodeURIComponent(productName);
+  const hrefs={
+    IN:[`https://www.amazon.in/s?k=${query}`,`https://www.flipkart.com/search?q=${query}`],
+    AU:[`https://www.amazon.com.au/s?k=${query}`,`https://www.ebay.com.au/sch/i.html?_nkw=${query}`,`https://www.jbhifi.com.au/search?query=${query}`],
+    ZA:[`https://www.takealot.com/all?q=${query}`,`https://www.makro.co.za/search/?text=${query}`],
+  };
+  return (hrefs[country] || hrefs.IN).map((href,index)=>({name:retailerNames[country]?.[index] || retailerNames.IN[index],href}));
+}
 
 export default function App() {
   const [session,setSession] = useState(null);
@@ -92,12 +107,23 @@ export default function App() {
     setAuthBusy(false);
   }
 
-  function openNew() { setEditing(null); setForm(blank); setShowForm(true); }
-  function openEdit(p) { setEditing(p); setForm({...blank,...p,price:p.price ?? ''}); setShowForm(true); }
+  function openNew() { setEditing(null); setForm({...blank,currency_code:countries[country].currency,country_code:country}); setShowForm(true); }
+  function openEdit(p) {
+    const savedCountry=p.country_code || Object.entries(countries).find(([,item])=>item.currency===p.currency_code)?.[0] || 'IN';
+    setEditing(p);
+    setForm({...blank,...p,price:p.price ?? '',min_price:p.min_price ?? '',max_price:p.max_price ?? '',currency_code:p.currency_code || 'INR',country_code:savedCountry});
+    setShowForm(true);
+  }
   async function saveProduct(e) {
     e.preventDefault(); if (!wishlist) return;
+    const minPrice=form.min_price===''?null:Number(form.min_price);
+    const maxPrice=form.max_price===''?null:Number(form.max_price);
+    if (minPrice!==null && maxPrice!==null && minPrice>maxPrice) {
+      setNotice('The minimum price must be less than or equal to the maximum price.');
+      return;
+    }
     setSaving(true); setNotice('');
-    const payload={...form,wishlist_id:wishlist.id,created_by:session.user.id,price:form.price===''?null:Number(form.price)};
+    const payload={...form,wishlist_id:wishlist.id,created_by:session.user.id,price:form.price===''?null:Number(form.price),min_price:minPrice,max_price:maxPrice,sale_percentage:Number(form.sale_percentage),currency_code:form.currency_code,country_code:form.country_code};
     const result=editing
       ? await supabase.from('products').update(payload).eq('id',editing.id).select().single()
       : await supabase.from('products').insert(payload).select().single();
@@ -136,7 +162,7 @@ export default function App() {
     return match && (filter==='all'||p.status===filter);
   }),[products,query,filter]);
 
-  if (loading) return <div className="loading"><div className="brand-mark"><Heart size={22}/></div><span>Preparing your little place…</span></div>;
+  if (loading) return <LoadingScreen />;
   if (!isSupabaseConfigured) return <Setup />;
   if (!session) return <main className="auth-shell"><div className="auth-card"><Brand/><p className="eyebrow">A SHARED LITTLE SPACE</p><h1>{mode==='signin'?'Welcome back':'Make it yours'}</h1><p className="muted">A little place for all I want.</p><form onSubmit={authenticate} className="stack"><label>Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength="6" value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 6 characters"/></label><button className="primary" disabled={authBusy}>{authBusy?<LoaderCircle className="spin"/>:null}{mode==='signin'?'Sign in':'Create account'}</button></form><p className="switch">{mode==='signin'?'New to SkyCall?':'Already have an account?'} <button className="text-button" onClick={()=>{setMode(mode==='signin'?'signup':'signin');setNotice('');}}>{mode==='signin'?'Create an account':'Sign in'}</button></p>{notice&&<p className="notice">{notice}</p>}<p className="fine">Private by design · Made to be shared</p></div></main>;
 
@@ -147,12 +173,44 @@ export default function App() {
       {notice&&<div className="notice banner">{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
       <section className="toolbar"><div className="searchbox"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find something lovely…"/></div><button className="primary add-button" onClick={openNew}><Plus size={18}/> Add a product</button></section>
       <div className="filters">{[['all','Everything'],['wanted','Still wanted'],['purchased','Found & bought']].map(([v,label])=><button key={v} className={filter===v?'filter active':'filter'} onClick={()=>setFilter(v)}>{label}</button>)}</div>
-      {visible.length===0?<div className="empty"><div className="empty-icon"><ShoppingBag size={25}/></div><h2>{products.length?'Nothing found':'A little room for lovely things'}</h2><p>{products.length?'Try another search or filter.':'Add the first thing to your shared wishlist.'}</p><button className="primary" onClick={openNew}><Plus size={17}/> Add a product</button></div>:<div className="product-grid">{visible.map(p=><article className={'product-card '+(p.status==='purchased'?'is-bought':'')} key={p.id}><div className="product-image">{p.image_url?<img src={p.image_url} alt={p.name} onError={e=>e.currentTarget.style.display='none'}/>:<div className="image-placeholder"><ImageIcon size={25}/></div>}<button className="round-action edit" onClick={()=>openEdit(p)} title="Edit"><Pencil size={15}/></button></div><div className="product-info"><div className="card-top"><span className="category">{p.category||'Wishlist'}</span>{p.status==='purchased'&&<span className="bought"><Check size={12}/> Bought</span>}</div><h3>{p.name}</h3>{p.description&&<p className="description">{p.description}</p>}{p.price!=null&&<p className="price">{money(p.price,country)}</p>}<div className="product-meta">{p.store_location&&<span><MapPin size={13}/>{p.store_location}</span>}{p.product_url&&<a href={p.product_url} target="_blank" rel="noreferrer">View item <ExternalLink size={12}/></a>}</div><div className="card-actions"><button className="soft-button" onClick={()=>toggleBought(p)}>{p.status==='purchased'?'Still want it':'Mark as bought'}</button><button className="icon-button subtle" onClick={()=>deleteProduct(p.id)} title="Delete"><Trash2 size={16}/></button></div></div></article>)}</div>}
+      {visible.length===0?<div className="empty"><div className="empty-icon"><ShoppingBag size={25}/></div><h2>{products.length?'Nothing found':'A little room for lovely things'}</h2><p>{products.length?'Try another search or filter.':'Add the first thing to your shared wishlist.'}</p><button className="primary" onClick={openNew}><Plus size={17}/> Add a product</button></div>:<div className="product-grid">{visible.map(p=><ProductCard key={p.id} product={p} onEdit={()=>openEdit(p)} onToggle={()=>toggleBought(p)} onDelete={()=>deleteProduct(p.id)}/>)}</div>}
       <section className="join-panel"><div><p className="eyebrow">ALREADY HAVE AN INVITE?</p><h3>Join your shared wishlist</h3><p className="muted">Enter the code shared with you to see the same list.</p></div><form onSubmit={joinShared}><input value={invite} onChange={e=>setInvite(e.target.value)} placeholder="Invite code" required/><button className="secondary" disabled={inviteBusy}>{inviteBusy?'Joining…':'Join wishlist'}</button></form></section>
       <footer>SkyCall <span>·</span> A little place for all I want.</footer>
     </main>
-    {showForm&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowForm(false)}}><section className="modal"><div className="modal-head"><div><p className="eyebrow">{editing?'MAKE A CHANGE':'SAVE SOMETHING LOVELY'}</p><h2>{editing?'Edit product':'Add to the wishlist'}</h2></div><button className="icon-button" onClick={()=>setShowForm(false)}><X/></button></div><form onSubmit={saveProduct} className="form-grid"><label className="full">Product name *<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="What caught your eye?"/></label><label className="full">Description<textarea value={form.description||''} onChange={e=>setForm({...form,description:e.target.value})} placeholder="A few details…"/></label><label>Price ({countries[country].symbol})<input type="number" min="0" step={country==='IN'?'1':'0.01'} value={form.price??''} onChange={e=>setForm({...form,price:e.target.value})} placeholder="0"/></label><label>Category<input value={form.category||''} onChange={e=>setForm({...form,category:e.target.value})} placeholder="Fashion, home…"/></label><label className="full">Product image URL<input type="url" value={form.image_url||''} onChange={e=>setForm({...form,image_url:e.target.value})} placeholder="https://…"/></label><label className="full">Shopping link<input type="url" value={form.product_url||''} onChange={e=>setForm({...form,product_url:e.target.value})} placeholder="https://…"/></label><label className="full">Store / location<input value={form.store_location||''} onChange={e=>setForm({...form,store_location:e.target.value})} placeholder={`Store name or city in ${countries[country].name}`}/></label><label>Status<select value={form.status||'wanted'} onChange={e=>setForm({...form,status:e.target.value})}><option value="wanted">Still wanted</option><option value="purchased">Bought</option></select></label><div className="form-footer full"><button type="button" className="secondary" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary" disabled={saving}>{saving?'Saving…':'Save product'}</button></div></form></section></div>}
+    {showForm&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowForm(false)}}><section className="modal"><div className="modal-head"><div><p className="eyebrow">{editing?'MAKE A CHANGE':'SAVE SOMETHING LOVELY'}</p><h2>{editing?'Edit product':'Add to the wishlist'}</h2></div><button className="icon-button" onClick={()=>setShowForm(false)}><X/></button></div><form onSubmit={saveProduct} className="form-grid"><label className="full">Product name *<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="What caught your eye?"/></label><label className="full">Description<textarea value={form.description||''} onChange={e=>setForm({...form,description:e.target.value})} placeholder="A few details…"/></label><label>Country & currency<select value={form.country_code} onChange={e=>{const selected=e.target.value;setForm({...form,country_code:selected,currency_code:countries[selected].currency});setCountry(selected);localStorage.setItem('skycall-country',selected);}}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><label>Current price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.price??''} onChange={e=>setForm({...form,price:e.target.value})} placeholder="Optional"/></label><label>Minimum price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.min_price??''} onChange={e=>setForm({...form,min_price:e.target.value})} placeholder="Optional"/></label><label>Maximum price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.max_price??''} onChange={e=>setForm({...form,max_price:e.target.value})} placeholder="Optional"/></label><label>Sale target (%)<input type="number" min="1" max="100" step="1" value={form.sale_percentage??20} onChange={e=>setForm({...form,sale_percentage:e.target.value})} required/></label><p className="form-hint full">Saved with this item. Automatic price monitoring and push alerts aren’t available in the free version.</p><label>Category<input value={form.category||''} onChange={e=>setForm({...form,category:e.target.value})} placeholder="Fashion, home…"/></label><label className="full">Product image URL<input type="url" value={form.image_url||''} onChange={e=>setForm({...form,image_url:e.target.value})} placeholder="https://…"/></label><label className="full">Shopping link<input type="url" value={form.product_url||''} onChange={e=>setForm({...form,product_url:e.target.value})} placeholder="https://…"/></label><label className="full">Store / location<input value={form.store_location||''} onChange={e=>setForm({...form,store_location:e.target.value})} placeholder={`Store name or city in ${countries[form.country_code].name}`}/></label><label>Status<select value={form.status||'wanted'} onChange={e=>setForm({...form,status:e.target.value})}><option value="wanted">Still wanted</option><option value="purchased">Bought</option></select></label><div className="form-footer full"><button type="button" className="secondary" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary" disabled={saving}>{saving?'Saving…':'Save product'}</button></div></form></section></div>}
   </div>;
+}
+
+function ProductCard({product:p,onEdit,onToggle,onDelete}) {
+  const sellerLinks=retailerLinks(p.country_code || Object.entries(countries).find(([,item])=>item.currency===p.currency_code)?.[0] || 'IN',p.name);
+  const currencyCode=p.currency_code || 'INR';
+  return <article className={'product-card '+(p.status==='purchased'?'is-bought':'')}>
+    <div className="product-image">{p.image_url?<img src={p.image_url} alt={p.name} onError={e=>e.currentTarget.style.display='none'}/>:<div className="image-placeholder"><ImageIcon size={25}/></div>}<button className="round-action edit" onClick={onEdit} title="Edit"><Pencil size={15}/></button></div>
+    <div className="product-info">
+      <div className="card-top"><span className="category">{p.category||'Wishlist'}</span>{p.status==='purchased'&&<span className="bought"><Check size={12}/> Bought</span>}</div>
+      <h3>{p.name}</h3>
+      {p.description&&<p className="description">{p.description}</p>}
+      {p.price!=null&&<p className="price">{money(p.price,currencyCode)}</p>}
+      {(p.min_price!=null||p.max_price!=null)&&<p className="price-range">Target range: {p.min_price!=null?money(p.min_price,currencyCode):'No minimum'} – {p.max_price!=null?money(p.max_price,currencyCode):'No maximum'}</p>}
+      <div className="product-meta">{p.store_location&&<span><MapPin size={13}/>{p.store_location}</span>}{p.product_url&&<a href={p.product_url} target="_blank" rel="noreferrer">View item <ExternalLink size={12}/></a>}</div>
+      <div className="retailer-links"><span>Search trusted retailers</span>{sellerLinks.map(({name,href})=><a key={name} href={href} target="_blank" rel="noreferrer">{name}<ExternalLink size={11}/></a>)}</div>
+      {p.sale_percentage!=null&&<p className="sale-target">Sale target: {p.sale_percentage}% off <span>· alerts not active</span></p>}
+      <div className="card-actions"><button className="soft-button" onClick={onToggle}>{p.status==='purchased'?'Still want it':'Mark as bought'}</button><button className="icon-button subtle" onClick={onDelete} title="Delete"><Trash2 size={16}/></button></div>
+    </div>
+  </article>;
+}
+
+function LoadingScreen() {
+  return <main className="splash-screen" role="status" aria-label="SkyCall is loading">
+    <div className="splash-brand">
+      <span>SkyCall</span>
+      <svg viewBox="0 0 220 68" aria-hidden="true">
+        <path d="M4 18 H128 C128 7 149 7 158 22 C167 7 188 9 188 24 C188 41 170 52 158 64 C146 52 128 40 128 24" />
+      </svg>
+    </div>
+    <p>Getting your little place ready</p>
+    <span className="splash-dots" aria-hidden="true"><i/><i/><i/></span>
+  </main>;
 }
 
 function Brand(){return <div className="brand"><span className="brand-mark"><Heart size={19} strokeWidth={1.7}/></span><span>skycall</span></div>}
