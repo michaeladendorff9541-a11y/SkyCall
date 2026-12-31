@@ -1367,3 +1367,12 @@ body {
 @media(max-width:560px){.chat-open-button{padding:8px}.chat-open-button span{display:none}.chat-overlay{padding:0}.chat-window{width:100%;height:100dvh;max-height:100dvh;border-radius:0}.chat-body{padding:14px}.chat-code-card{align-items:flex-start;flex-direction:column}.chat-add-form{flex-wrap:wrap}.chat-add-form input{flex-basis:100%}.chat-subhead{flex-wrap:wrap}.chat-subhead strong{min-width:100%;order:3}.chat-subhead span{margin-left:auto}}
 
 .chat-encryption-hold{max-width:440px;margin:auto;padding:28px 22px;text-align:center;color:#756d62}.chat-encryption-hold>svg{color:#789078;margin-bottom:12px}.chat-encryption-hold strong{display:block;color:#51463b;font:700 15px Manrope,sans-serif}.chat-encryption-hold p{font-size:12px;line-height:1.65}.chat-encryption-hold small{font-size:10px;color:#9a9185}
+
+
+/* Persistent disclosure for temporary, non-E2EE tester messaging */
+.chat-security-warning{margin:12px 16px 0;padding:13px 15px;border:1px solid #e5c99f;border-radius:13px;background:#fff4df;color:#705332}
+.chat-security-warning strong{display:block;margin-bottom:5px;font:700 12px Manrope,sans-serif}
+.chat-security-warning p{margin:0;font-size:11px;line-height:1.55}
+.chat-subhead span{color:#9a6848}
+.chat-compose input:disabled{opacity:.7}
+@media(max-width:560px){.chat-security-warning{margin:10px 10px 0;padding:11px 12px}.chat-security-warning p{font-size:10px}}
