@@ -347,13 +347,13 @@ export default function App() {
           <span className="shop-country-chip">{countries[country].name} · {countries[country].currency}</span>
         </div>
         <div className="photo-search-panel">
-          <form className="photo-search-form" action="https://lens.google.com/upload" method="POST" encType="multipart/form-data" target="_blank" referrerPolicy="no-referrer">
+          <div className="photo-search-form">
             <label className="photo-picker"><Camera size={19}/><span>{lensPhoto?'Choose a different photo':'Take or choose a product photo'}</span><input ref={lensInputRef} type="file" name="encoded_image" accept="image/*" capture="environment" onChange={chooseLensPhoto}/></label>
             {lensPreview&&<div className="photo-preview"><img src={lensPreview} alt="Selected product to search"/><div><strong>Photo ready</strong><span>{lensPhoto?.name}</span></div></div>}
-            {lensPhoto&&<div className="photo-actions"><button className="primary" type="submit"><Search size={16}/> Search photo with Google Lens <ExternalLink size={14}/></button><button className="text-button" type="button" onClick={clearLensPhoto}>Remove photo</button></div>}
-          </form>
+            {lensPhoto&&<div className="photo-actions"><a className="primary" href="https://lens.google.com/" target="_blank" rel="noreferrer"><Search size={16}/> Open Google Lens <ExternalLink size={14}/></a><button className="text-button" type="button" onClick={clearLensPhoto}>Remove photo</button></div>}
+          </div>
           {lensError&&<p className="photo-error" role="alert">{lensError}</p>}
-          <p className="photo-privacy">Google Lens is free to use. When you search, the photo is sent to Google, and its results open in a new tab.</p>
+          <p className="photo-privacy">Google Lens opens in a new tab. For privacy and browser security, choose the photo again on the Google Lens page; SkyCall does not upload it directly.</p>
         </div>
         <label className="shop-search"><Search size={18}/><span className="sr-only">Product to search for at supported shops</span><input type="search" value={shopQuery} onChange={e=>setShopQuery(e.target.value)} placeholder="What are you looking for?"/>{shopQuery&&<button type="button" className="shop-clear" onClick={()=>setShopQuery('')} aria-label="Clear product search"><X size={16}/></button>}</label>
         <div className="shop-grid">{retailerLinks(country,shopQuery.trim()).map(({name,href})=><article className="shop-card" key={name}>
