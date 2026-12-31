@@ -195,6 +195,10 @@ begin
   select * into v_gift from public.skycall_heart_gifts where id=p_gift_id for update;
   if v_gift.id is null or v_gift.recipient_id<>auth.uid() then raise exception 'Gift not found'; end if;
   if v_gift.status<>'pending' then raise exception 'This gift has already been answered'; end if;
+  if not public.is_wishlist_member(v_gift.wishlist_id)
+     or not exists(select 1 from public.wishlist_members where wishlist_id=v_gift.wishlist_id and user_id=v_gift.sender_id) then
+    raise exception 'Both people must still belong to this shared wishlist';
+  end if;
   if p_accept then
     update public.skycall_user_hearts set owner_id=auth.uid()
       where id=v_gift.heart_instance_id and owner_id=v_gift.sender_id and source_wishlist_id=v_gift.wishlist_id;
