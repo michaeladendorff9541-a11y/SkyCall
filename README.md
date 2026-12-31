@@ -33,7 +33,6 @@ Open the local URL shown by Vite.
 - Add a product name and optionally an image URL, a minimum/maximum budget, and a sale percentage target. Product cards offer search links to established retailers in the chosen country (India: Amazon/Flipkart; Australia: Amazon/eBay/JB Hi-Fi; South Africa: Takealot/Makro).
 - Retailer searches open their own sites; SkyCall does not automatically fetch listings, monitor prices, or send sale/push alerts in this free version.
 - A short first-sign-in guide explains the app, followed by a one-time cozy welcome note. Reopen the guide anytime with **Guide** in the top bar.
-- Use **Suggestions** to draft feedback addressed to `Michael.skycall@gmail.com`. SkyCall opens the device's email app; review and send the message there.
 - Tap **Invite her** to create and share an invite code (valid for 30 days).
 - Your girlfriend creates her own account and enters that code under **Already have an invite?**
 - Both accounts can add, edit, mark purchased, and remove items.
