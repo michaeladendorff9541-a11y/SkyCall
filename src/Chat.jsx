@@ -44,9 +44,28 @@ export default function Chat({session,onClose}) {
 
   useEffect(()=>{refresh().catch(e=>setNotice(e.message||'Could not load private chat.'));},[refresh]);
 
-  // Plaintext chat is deliberately disabled until a reviewed E2EE protocol is integrated.
-  // Do not fetch message bodies or subscribe to plaintext message events here.
-  useEffect(()=>{setMessages([]);},[active?.id]);
+  // Temporary tester chat: message bodies are plaintext and are explicitly marked is_temporary.
+  // RLS only exposes these rows to authenticated members of the conversation.
+  useEffect(()=>{
+    if(!active?.id){setMessages([]);return;}
+    let alive=true;
+    const loadMessages=async()=>{
+      const {data,error}=await supabase.from('skycall_chat_messages')
+        .select('id,conversation_id,sender_id,body,created_at,is_temporary')
+        .eq('conversation_id',active.id).eq('is_temporary',true)
+        .order('created_at',{ascending:true}).limit(200);
+      if(error){if(alive)setNotice(error.message||'Could not load messages.');return;}
+      if(alive)setMessages(data||[]);
+    };
+    loadMessages();
+    const channel=supabase.channel('skycall-temp-chat-'+active.id)
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'skycall_chat_messages',filter:'conversation_id=eq.'+active.id},payload=>{
+        const message=payload.new;
+        if(!message?.is_temporary)return;
+        setMessages(current=>current.some(item=>item.id===message.id)?current:[...current,message].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)));
+      }).subscribe();
+    return ()=>{alive=false;supabase.removeChannel(channel);};
+  },[active?.id]);
 
   const personLabel=id=>profiles[id]||('SkyCall member '+String(id||'').slice(0,5).toUpperCase());
   const chatName=c=>c.kind==='group'?(c.title||'Group chat'):personLabel((c.memberIds||[]).find(id=>id!==uid));
@@ -103,14 +122,35 @@ export default function Chat({session,onClose}) {
     try{await navigator.clipboard.writeText(code);setNotice('Your SkyCall code has been copied.');}
     catch{setNotice('Your SkyCall code is '+code);}
   };
+  const sendMessage=async e=>{
+    e.preventDefault();
+    const body=draft.trim();
+    if(!body||!active||busy)return;
+    setBusy(true);setNotice('');
+    try{
+      const {data,error}=await supabase.from('skycall_chat_messages')
+        .insert({conversation_id:active.id,sender_id:uid,body,is_temporary:true})
+        .select('id,conversation_id,sender_id,body,created_at,is_temporary').single();
+      if(error)throw error;
+      setMessages(current=>current.some(item=>item.id===data.id)?current:[...current,data].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)));
+      setDraft('');
+    }catch(error){setNotice(error.message||'Message could not be sent.');}
+    finally{setBusy(false);}
+  };
 
   return <div className="chat-overlay" role="dialog" aria-modal="true" aria-label="SkyCall Chat">
     <section className="chat-window">
-      <header className="chat-header"><div><p className="eyebrow">END-TO-END ENCRYPTION IN PROGRESS</p><h2><MessageCircle size={21}/> SkyCall Chat</h2></div><button className="icon-button" onClick={onClose} aria-label="Close chat"><X/></button></header>
+      <header className="chat-header"><div><p className="eyebrow">TEMPORARY CHAT · NOT END-TO-END ENCRYPTED</p><h2><MessageCircle size={21}/> SkyCall Chat</h2></div><button className="icon-button" onClick={onClose} aria-label="Close chat"><X/></button></header>
       {notice&&<p className="chat-notice" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Dismiss">×</button></p>}
-      {active?<><div className="chat-subhead"><button className="text-button" onClick={()=>setActive(null)}><ArrowLeft size={16}/> All chats</button><strong>{chatName(active)}</strong><span><ShieldCheck size={14}/> Encryption is not active</span></div>
-        <div className="chat-messages" aria-live="polite"><div className="chat-encryption-hold"><ShieldCheck size={28}/><strong>Encrypted messaging is being prepared</strong><p>Sending and displaying messages is temporarily disabled. SkyCall will only enable chat after end-to-end encryption and key verification have been implemented and tested.</p><small>Existing message records are not displayed here.</small></div></div>
-        <form className="chat-compose" onSubmit={e=>e.preventDefault()}><input value="" disabled placeholder="Messaging temporarily unavailable" aria-label="Messaging temporarily unavailable"/><button className="primary" disabled aria-label="Messaging unavailable"><ShieldCheck size={17}/></button></form>
+      <div className="chat-security-warning" role="note">
+        <strong>Security notice — end-to-end encryption is currently unavailable</strong>
+        <p>SkyCall's dedicated messaging server is still being prepared. Messages are not end-to-end encrypted. Please keep personal information to a minimum and do not share passwords, financial details, private documents, or other sensitive information.</p>
+      </div>
+      {active?<><div className="chat-subhead"><button className="text-button" onClick={()=>setActive(null)}><ArrowLeft size={16}/> All chats</button><strong>{chatName(active)}</strong><span><ShieldCheck size={14}/> Temporary · not E2EE</span></div>
+        <div className="chat-messages" aria-live="polite">
+          {messages.length===0?<div className="chat-encryption-hold"><MessageCircle size={26}/><strong>No messages yet</strong><p>Send a message to start the conversation. Remember that temporary messages are not end-to-end encrypted.</p></div>:messages.map(message=><article key={message.id} className={'chat-bubble '+(message.sender_id===uid?'mine':'theirs')}><p>{message.body}</p><time>{message.sender_id===uid?'You':'Member'} · {new Date(message.created_at).toLocaleString()}</time></article>)}
+        </div>
+        <form className="chat-compose" onSubmit={sendMessage}><input value={draft} onChange={e=>setDraft(e.target.value)} maxLength={4000} placeholder="Write a temporary message…" aria-label="Message" autoComplete="off"/><button className="primary" disabled={!draft.trim()||busy} aria-label="Send message"><Send size={17}/></button></form>
       </>:<div className="chat-body">
         <section className="chat-code-card"><div><p className="eyebrow">YOUR PERSONAL ACCOUNT CODE</p><strong>{code||'Preparing your code…'}</strong><p>Share this code to receive a connection request. Your email address is not shared.</p></div><button className="secondary" onClick={copyCode} disabled={!code}><Copy size={15}/> Copy</button></section>
         <form className="chat-add-form" onSubmit={addByCode}><input value={codeInput} onChange={e=>setCodeInput(e.target.value)} placeholder="Enter a SkyCall account code" aria-label="SkyCall account code"/><button className="primary" disabled={!codeInput.trim()||busy}><Plus size={16}/> Connect</button></form>
