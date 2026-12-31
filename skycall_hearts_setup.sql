@@ -548,3 +548,48 @@ grant execute on function public.send_skycall_heart(uuid, uuid, uuid) to authent
 grant execute on function public.respond_skycall_heart_gift(uuid, boolean) to authenticated;
 
 notify pgrst, 'reload schema';
+
+
+-- Policy cleanup: remove older permissive rules that would override owner-only edits.
+drop policy if exists "Members can update their wishlists" on public.wishlists;
+drop policy if exists "Signed-in users can create a wishlist" on public.wishlists;
+drop policy if exists "Authenticated users can create wishlists" on public.wishlists;
+create policy "Authenticated users can create wishlists"
+on public.wishlists for insert to authenticated
+with check (created_by = (select auth.uid()));
+
+drop policy if exists "Users can add themselves as first member" on public.wishlist_members;
+create policy "Users can add themselves as first member"
+on public.wishlist_members for insert to authenticated
+with check (
+  user_id = (select auth.uid())
+  and exists (
+    select 1 from public.wishlists w
+    where w.id = wishlist_members.wishlist_id
+      and w.created_by = (select auth.uid())
+  )
+);
+
+drop policy if exists "Members can add products" on public.products;
+create policy "Members can add products"
+on public.products for insert to authenticated
+with check (
+  public.is_wishlist_member(wishlist_id)
+  and created_by = (select auth.uid())
+);
+
+-- Supporting indexes for common lookups and foreign-key joins.
+create index if not exists products_created_by_idx on public.products(created_by);
+create index if not exists skycall_daily_roll_heart_idx on public.skycall_heart_daily_rolls(heart_instance_id);
+create index if not exists skycall_daily_roll_product_idx on public.skycall_heart_daily_rolls(product_id);
+create index if not exists skycall_daily_roll_wishlist_idx on public.skycall_heart_daily_rolls(wishlist_id);
+create index if not exists skycall_gifts_sender_idx on public.skycall_heart_gifts(sender_id);
+create index if not exists skycall_gifts_wishlist_idx on public.skycall_heart_gifts(wishlist_id);
+create index if not exists skycall_hearts_type_idx on public.skycall_user_hearts(heart_type_id);
+create index if not exists skycall_hearts_product_idx on public.skycall_user_hearts(source_product_id);
+create index if not exists wishlist_invites_creator_idx on public.wishlist_invites(created_by);
+create index if not exists wishlist_invites_wishlist_idx on public.wishlist_invites(wishlist_id);
+create index if not exists wishlist_members_user_idx on public.wishlist_members(user_id);
+create index if not exists wishlists_created_by_idx on public.wishlists(created_by);
+
+notify pgrst, 'reload schema';
