@@ -48,12 +48,12 @@ alter table public.wishlist_members enable row level security;
 alter table public.products enable row level security;
 alter table public.wishlist_invites enable row level security;
 
-create or replace function public.is_wishlist_member(target_wishlist uuid)
+create or replace function public.is_wishlist_member(p_wishlist_id uuid)
 returns boolean language sql stable security definer set search_path=public
-as $$ select exists(select 1 from public.wishlist_members m where m.wishlist_id=target_wishlist and m.user_id=auth.uid()) $$;
+as $$ select exists(select 1 from public.wishlist_members m where m.wishlist_id=p_wishlist_id and m.user_id=auth.uid()) $$;
 
 drop policy if exists "Members can view their wishlists" on public.wishlists;
-create policy "Members can view their wishlists" on public.wishlists for select using (public.is_wishlist_member(id));
+create policy "Members can view their wishlists" on public.wishlists for select using (created_by=auth.uid() or public.is_wishlist_member(id));
 drop policy if exists "Signed-in users can create a wishlist" on public.wishlists;
 create policy "Signed-in users can create a wishlist" on public.wishlists for insert to authenticated with check (created_by=auth.uid());
 drop policy if exists "Owners can update their wishlist" on public.wishlists;
