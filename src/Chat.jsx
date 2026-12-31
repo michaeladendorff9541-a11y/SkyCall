@@ -99,16 +99,6 @@ export default function Chat({session,onClose}) {
     }catch(e){setNotice(e.message||'Could not create the group.');}
     finally{setBusy(false);}
   };
-  const send=async e=>{
-    e.preventDefault();const body=draft.trim();if(!body||!active||busy)return;
-    setBusy(true);
-    try{
-      const {error}=await supabase.from('skycall_chat_messages').insert({conversation_id:active.id,sender_id:uid,body});
-      if(error)throw error;
-      setDraft('');
-    }catch(e){setNotice(e.message||'Message could not be sent.');}
-    finally{setBusy(false);}
-  };
   const copyCode=async()=>{
     try{await navigator.clipboard.writeText(code);setNotice('Your SkyCall code has been copied.');}
     catch{setNotice('Your SkyCall code is '+code);}
@@ -116,9 +106,9 @@ export default function Chat({session,onClose}) {
 
   return <div className="chat-overlay" role="dialog" aria-modal="true" aria-label="SkyCall Chat">
     <section className="chat-window">
-      <header className="chat-header"><div><p className="eyebrow">PRIVATE BY DESIGN</p><h2><MessageCircle size={21}/> SkyCall Chat</h2></div><button className="icon-button" onClick={onClose} aria-label="Close chat"><X/></button></header>
+      <header className="chat-header"><div><p className="eyebrow">END-TO-END ENCRYPTION IN PROGRESS</p><h2><MessageCircle size={21}/> SkyCall Chat</h2></div><button className="icon-button" onClick={onClose} aria-label="Close chat"><X/></button></header>
       {notice&&<p className="chat-notice" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Dismiss">×</button></p>}
-      {active?<><div className="chat-subhead"><button className="text-button" onClick={()=>setActive(null)}><ArrowLeft size={16}/> All chats</button><strong>{chatName(active)}</strong><span><ShieldCheck size={14}/> Only participants can read</span></div>
+      {active?<><div className="chat-subhead"><button className="text-button" onClick={()=>setActive(null)}><ArrowLeft size={16}/> All chats</button><strong>{chatName(active)}</strong><span><ShieldCheck size={14}/> Encryption is not active</span></div>
         <div className="chat-messages" aria-live="polite"><div className="chat-encryption-hold"><ShieldCheck size={28}/><strong>Encrypted messaging is being prepared</strong><p>Sending and displaying messages is temporarily disabled. SkyCall will only enable chat after end-to-end encryption and key verification have been implemented and tested.</p><small>Existing message records are not displayed here.</small></div></div>
         <form className="chat-compose" onSubmit={e=>e.preventDefault()}><input value="" disabled placeholder="Messaging temporarily unavailable" aria-label="Messaging temporarily unavailable"/><button className="primary" disabled aria-label="Messaging unavailable"><ShieldCheck size={17}/></button></form>
       </>:<div className="chat-body">
