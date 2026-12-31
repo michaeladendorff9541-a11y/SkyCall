@@ -374,13 +374,31 @@ export default function App() {
     }
   }
   async function makeInvite() {
+    if (inviteBusy) return;
     setInviteBusy(true); setNotice('');
     try {
       const {data,error}=await supabase.rpc('create_wishlist_invite');
-      if(error) setNotice(error.message);
-      else {
-        try { await navigator.clipboard.writeText(data); setNotice('Invite code copied: '+data); }
-        catch { setNotice('Your invite code is: '+data+' — copy it and send it to the other person.'); }
+      if (error) throw error;
+      if (typeof data !== 'string' || !data.trim()) throw new Error('SkyCall did not receive an invite code. Please try again.');
+      const message = 'Join my SkyCall shared wishlist with this invite code: ' + data;
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title: 'Join me on SkyCall', text: message });
+          setNotice('Your SkyCall invite is ready to share. Code: ' + data);
+          return;
+        } catch (shareError) {
+          if (shareError?.name === 'AbortError') {
+            setNotice('Invite created. You can still copy this code: ' + data);
+            return;
+          }
+        }
+      }
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+        await navigator.clipboard.writeText(data);
+        setNotice('Invite code copied: ' + data);
+      } catch {
+        setNotice('Invite created. Copy this code and send it to the other person: ' + data);
       }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Could not create an invite. Please try again.');
@@ -419,6 +437,31 @@ export default function App() {
     setLensPhoto(file);
   }
 
+  async function openLensSearch() {
+    if (!lensPhoto) {
+      setLensError('Choose a photo first.');
+      return;
+    }
+    setLensError('');
+    if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+      try {
+        if (navigator.canShare({ files: [lensPhoto] })) {
+          await navigator.share({
+            files: [lensPhoto],
+            title: 'Search this image',
+            text: 'Open this image in Google Lens to find matching products.'
+          });
+          return;
+        }
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+        setLensError('Could not share the photo. You can still open Google Lens and choose the photo there.');
+      }
+    }
+    window.open('https://lens.google.com/', '_blank', 'noopener,noreferrer');
+    setLensError('In Google Lens, tap the camera/upload option and select the same photo from your device. Your photo is not uploaded by SkyCall.');
+  }
+
   function clearLensPhoto() {
     setLensPhoto(null);
     setLensError('');
@@ -451,7 +494,7 @@ export default function App() {
           <div className="photo-search-form">
             <label className="photo-picker"><Camera size={19}/><span>{lensPhoto?'Choose a different photo':'Take or choose a product photo'}</span><input ref={lensInputRef} type="file" name="encoded_image" accept="image/*" capture="environment" onChange={chooseLensPhoto}/></label>
             {lensPreview&&<div className="photo-preview"><img src={lensPreview} alt="Selected product to search"/><div><strong>Photo ready</strong><span>{lensPhoto?.name}</span></div></div>}
-            {lensPhoto&&<div className="photo-actions"><a className="primary" href="https://lens.google.com/" target="_blank" rel="noreferrer"><Search size={16}/> Open Google Lens <ExternalLink size={14}/></a><button className="text-button" type="button" onClick={clearLensPhoto}>Remove photo</button></div>}
+            {lensPhoto&&<div className="photo-actions"><button className="primary" type="button" onClick={openLensSearch}><Search size={16}/> Share photo / Open Google Lens <ExternalLink size={14}/></button><button className="text-button" type="button" onClick={clearLensPhoto}>Remove photo</button></div>}
           </div>
           {lensError&&<p className="photo-error" role="alert">{lensError}</p>}
           <p className="photo-privacy">Google Lens opens in a new tab. For privacy and browser security, choose the photo again on the Google Lens page; SkyCall does not upload it directly.</p>
