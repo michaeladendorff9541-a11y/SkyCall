@@ -343,19 +343,19 @@ export default function App() {
       {notice&&<div className="notice banner">{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
       <section className="shop-finder" aria-labelledby="shop-finder-title">
         <div className="shop-finder-heading">
-          <div><p className="eyebrow">A LITTLE SOMETHING YOU LOVE?</p><h2 id="shop-finder-title">Find a product and save it</h2><p className="shop-finder-copy">Search by photo with Google Lens or look by name at these supported shops.</p></div>
+          <div><p className="eyebrow">A LITTLE SOMETHING YOU LOVE?</p><h2 id="shop-finder-title">Find a product and save it</h2><p className="shop-finder-copy">Search by photo with Google Lens or use a simple product term at supported shops.</p></div>
           <span className="shop-country-chip">{countries[country].name} · {countries[country].currency}</span>
         </div>
         <div className="photo-search-panel">
-          <form className="photo-search-form" action="https://lens.google.com/upload" method="POST" encType="multipart/form-data" target="_blank" referrerPolicy="no-referrer">
+          <div className="photo-search-form">
             <label className="photo-picker"><Camera size={19}/><span>{lensPhoto?'Choose a different photo':'Take or choose a product photo'}</span><input ref={lensInputRef} type="file" name="encoded_image" accept="image/*" capture="environment" onChange={chooseLensPhoto}/></label>
             {lensPreview&&<div className="photo-preview"><img src={lensPreview} alt="Selected product to search"/><div><strong>Photo ready</strong><span>{lensPhoto?.name}</span></div></div>}
-            {lensPhoto&&<div className="photo-actions"><button className="primary" type="submit"><Search size={16}/> Search photo with Google Lens <ExternalLink size={14}/></button><button className="text-button" type="button" onClick={clearLensPhoto}>Remove photo</button></div>}
-          </form>
+            {lensPhoto&&<div className="photo-actions"><a className="primary" href="https://lens.google.com/" target="_blank" rel="noreferrer"><Search size={16}/> Open Google Lens <ExternalLink size={14}/></a><button className="text-button" type="button" onClick={clearLensPhoto}>Remove photo</button></div>}
+          </div>
           {lensError&&<p className="photo-error" role="alert">{lensError}</p>}
-          <p className="photo-privacy">Google Lens is free to use. When you search, the photo is sent to Google, and its results open in a new tab.</p>
+          <p className="photo-privacy">Google Lens opens in a new tab. For privacy and browser security, choose the photo again on the Google Lens page; SkyCall does not upload it directly.</p>
         </div>
-        <label className="shop-search"><Search size={18}/><span className="sr-only">Product to search for at supported shops</span><input type="search" value={shopQuery} onChange={e=>setShopQuery(e.target.value)} placeholder="What are you looking for?"/>{shopQuery&&<button type="button" className="shop-clear" onClick={()=>setShopQuery('')} aria-label="Clear product search"><X size={16}/></button>}</label>
+        <label className="shop-search"><Search size={18}/><span className="sr-only">Product to search for at supported shops</span><input type="search" value={shopQuery} onChange={e=>setShopQuery(e.target.value)} placeholder="e.g. headphones, desk lamp, running shoes"/>{shopQuery&&<button type="button" className="shop-clear" onClick={()=>setShopQuery('')} aria-label="Clear product search"><X size={16}/></button>}</label>
         <div className="shop-grid">{retailerLinks(country,shopQuery.trim()).map(({name,href})=><article className="shop-card" key={name}>
           <div className="shop-card-title"><span className="shop-mark"><Store size={18}/></span><div><h3>{name}</h3><p>Search this shop</p></div></div>
           <div className="shop-card-actions">
@@ -363,7 +363,7 @@ export default function App() {
             <button className="shop-add-action" disabled={!shopQuery.trim()||!wishlist||Boolean(quickAdding)} onClick={()=>quickAddFromShop(name)} aria-label={`Add ${shopQuery.trim()} from ${name} to wishlist`}>{quickAdding===name?<><LoaderCircle className="spin" size={14}/> Adding…</>:<><Plus size={15}/> Add to wishlist</>}</button>
           </div>
         </article>)}</div>
-        <p className="shop-finder-note">Search opens the shop in a new tab. Add to wishlist saves the name and shop; add a photo or budget by editing the item.</p>
+        <p className="shop-finder-note">Use a general term instead of an exact brand or model, such as “headphones” or “desk lamp”. Each shop searches its own listings and may show related matches. Search opens in a new tab. Add to wishlist saves the term and shop; add a photo or budget by editing the item.</p>
       </section>
       <section className="toolbar"><div className="searchbox"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find something lovely…"/></div><button className="primary add-button" onClick={openNew}><Plus size={18}/> Add a product</button></section>
       <div className="filters">{[['all','Everything'],['wanted','Still wanted'],['purchased','Found & bought']].map(([v,label])=><button key={v} className={filter===v?'filter active':'filter'} onClick={()=>setFilter(v)}>{label}</button>)}</div>
