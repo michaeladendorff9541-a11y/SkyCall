@@ -1376,3 +1376,7 @@ body {
 .chat-subhead span{color:#9a6848}
 .chat-compose input:disabled{opacity:.7}
 @media(max-width:560px){.chat-security-warning{margin:10px 10px 0;padding:11px 12px}.chat-security-warning p{font-size:10px}}
+
+
+/* Quiet attribution for the project's working business name */
+.main-content footer .company-attribution{font-size:10px;font-weight:400;color:#a49a8d;letter-spacing:0}
