@@ -33,9 +33,8 @@ Open the local URL shown by Vite.
 ## 5. Deploy to GitHub Pages
 GitHub Actions builds and publishes the app at `https://michaeladendorff9541-a11y.github.io/SkyCall/`.
 
-1. Add repository Actions variable `VITE_SUPABASE_URL` with your Supabase project URL.
-2. Add repository Actions secret `VITE_SUPABASE_ANON_KEY` with the Supabase publishable/anon key.
-3. In Supabase **Authentication → URL Configuration**, set the Site URL to the published app URL and add it to Redirect URLs.
+1. Add repository Actions variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` with the Supabase project URL and publishable/anon key.
+2. In Supabase **Authentication → URL Configuration**, set the Site URL to the published app URL and add it to Redirect URLs.
 
 Pushing to `main` triggers a new deployment. The `.env` file is ignored by Git and must never be committed.
 
