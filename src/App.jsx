@@ -238,38 +238,62 @@ export default function App() {
     }
     setSaving(true); setNotice('');
     const payload={...form,wishlist_id:wishlist.id,created_by:session.user.id,price:form.price===''?null:Number(form.price),min_price:minPrice,max_price:maxPrice,sale_percentage:Number(form.sale_percentage),currency_code:form.currency_code,country_code:form.country_code};
-    const result=editing
-      ? await supabase.from('products').update(payload).eq('id',editing.id).select().single()
-      : await supabase.from('products').insert(payload).select().single();
-    if (result.error) setNotice(result.error.message);
-    else { setProducts(old=>editing?old.map(p=>p.id===editing.id?result.data:p):[result.data,...old]); setShowForm(false); }
-    setSaving(false);
+    try {
+      const result=editing
+        ? await supabase.from('products').update(payload).eq('id',editing.id).select().single()
+        : await supabase.from('products').insert(payload).select().single();
+      if (result.error) setNotice(result.error.message);
+      else { setProducts(old=>editing?old.map(p=>p.id===editing.id?result.data:p):[result.data,...old]); setShowForm(false); }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not save this item. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   }
   async function deleteProduct(id) {
     if (!confirm('Remove this item from the shared wishlist?')) return;
-    const {error}=await supabase.from('products').delete().eq('id',id);
-    if (error) setNotice(error.message); else setProducts(old=>old.filter(p=>p.id!==id));
+    try {
+      const {error}=await supabase.from('products').delete().eq('id',id);
+      if (error) setNotice(error.message); else setProducts(old=>old.filter(p=>p.id!==id));
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not remove this item. Please try again.');
+    }
   }
   async function toggleBought(p) {
     const status=p.status==='purchased'?'wanted':'purchased';
-    const {data,error}=await supabase.from('products').update({status}).eq('id',p.id).select().single();
-    if(error) setNotice(error.message); else setProducts(old=>old.map(x=>x.id===p.id?data:x));
+    try {
+      const {data,error}=await supabase.from('products').update({status}).eq('id',p.id).select().single();
+      if(error) setNotice(error.message); else setProducts(old=>old.map(x=>x.id===p.id?data:x));
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not update this item. Please try again.');
+    }
   }
   async function joinShared(e) {
     e.preventDefault(); setInviteBusy(true); setNotice('');
-    const {data,error}=await supabase.rpc('join_wishlist_with_code',{invite_code:invite.trim().toUpperCase()});
-    if(error) setNotice(error.message); else { setNotice('You joined the shared wishlist.'); setInvite(''); await loadWishlist(); }
-    setInviteBusy(false);
+    try {
+      const {data,error}=await supabase.rpc('join_wishlist_with_code',{invite_code:invite.trim().toUpperCase()});
+      if(error) setNotice(error.message);
+      else { setNotice('You joined the shared wishlist.'); setInvite(''); await loadWishlist(); }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not join this wishlist. Check the code and try again.');
+    } finally {
+      setInviteBusy(false);
+    }
   }
   async function makeInvite() {
     setInviteBusy(true); setNotice('');
-    const {data,error}=await supabase.rpc('create_wishlist_invite');
-    if(error) setNotice(error.message);
-    else {
-      try { await navigator.clipboard.writeText(data); setNotice('Invite code copied: '+data); }
-      catch { setNotice('Your invite code is: '+data+' — copy it and send it to the other person.'); }
+    try {
+      const {data,error}=await supabase.rpc('create_wishlist_invite');
+      if(error) setNotice(error.message);
+      else {
+        try { await navigator.clipboard.writeText(data); setNotice('Invite code copied: '+data); }
+        catch { setNotice('Your invite code is: '+data+' — copy it and send it to the other person.'); }
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not create an invite. Please try again.');
+    } finally {
+      setInviteBusy(false);
     }
-    setInviteBusy(false);
   }
   const visible=useMemo(()=>products.filter(p=>{
     const match=(p.name+' '+(p.description||'')+' '+(p.category||'')).toLowerCase().includes(query.toLowerCase());
