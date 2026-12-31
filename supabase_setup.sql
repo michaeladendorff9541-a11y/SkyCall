@@ -1,7 +1,5 @@
 -- SKYCall database setup for Supabase
 -- Run this whole file in Supabase > SQL Editor > New query > Run.
-create extension if not exists pgcrypto;
-
 create table if not exists public.wishlists (
   id uuid primary key default gen_random_uuid(),
   name text not null default 'Our Wishlist',
@@ -18,7 +16,6 @@ create table if not exists public.wishlist_members (
   unique (wishlist_id,user_id)
 );
 
--- Bring an existing membership table up to date without removing memberships.
 alter table public.wishlist_members
   add column if not exists created_at timestamptz not null default now();
 
@@ -43,7 +40,6 @@ create table if not exists public.products (
   updated_at timestamptz not null default now()
 );
 
--- Add wishlist shopping preferences to existing product tables without losing data.
 alter table public.products
   add column if not exists min_price numeric(12,2),
   add column if not exists max_price numeric(12,2),
@@ -96,7 +92,7 @@ declare wid uuid; new_code text;
 begin
   select wishlist_id into wid from public.wishlist_members where user_id=auth.uid() order by created_at desc limit 1;
   if wid is null then raise exception 'No wishlist found for this account'; end if;
-  new_code := upper(encode(gen_random_bytes(5),'hex'));
+  new_code := upper(substr(replace(gen_random_uuid()::text,'-',''),1,10));
   insert into public.wishlist_invites(wishlist_id,code,created_by) values(wid,new_code,auth.uid());
   return new_code;
 end $$;
@@ -116,7 +112,6 @@ begin
   return wid;
 end $$;
 
--- Remove default PUBLIC/anonymous execution from privileged functions.
 revoke all on function public.create_wishlist_invite() from public, anon;
 revoke all on function public.join_wishlist_with_code(text) from public, anon;
 revoke all on function public.is_wishlist_member(uuid) from public, anon;
@@ -124,7 +119,6 @@ grant execute on function public.create_wishlist_invite() to authenticated;
 grant execute on function public.join_wishlist_with_code(text) to authenticated;
 grant execute on function public.is_wishlist_member(uuid) to authenticated;
 
--- Allow signed-in app users to reach these tables; RLS policies still scope rows.
 grant select, insert on public.wishlists to authenticated;
 grant select, insert on public.wishlist_members to authenticated;
 grant select, insert, update, delete on public.products to authenticated;
