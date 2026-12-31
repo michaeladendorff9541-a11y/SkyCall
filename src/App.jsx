@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp, Store, Camera } from 'lucide-react';
+import { Heart, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp, Store, Camera, RefreshCw } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
 
+const UPDATE_ANNOUNCEMENT_ID = 'skycall-hearts-launch-2026-12';
 const blank = { name:'', description:'', price:'', min_price:'', max_price:'', sale_percentage:20, currency_code:'INR', country_code:'IN', product_url:'', image_url:'', category:'Wishlist', store_location:'', status:'wanted' };
 const countries = {
   IN: { name:'India', locale:'en-IN', currency:'INR', symbol:'₹', fractionDigits:0 },
@@ -70,6 +71,8 @@ export default function App() {
   const [heartRecipient,setHeartRecipient] = useState({});
   const [heartBusy,setHeartBusy] = useState('');
   const [heartNotice,setHeartNotice] = useState('');
+  const [updateAnnouncementOpen,setUpdateAnnouncementOpen] = useState(false);
+  const [updateBusy,setUpdateBusy] = useState(false);
 
   function changeCountry(event) {
     const selected = event.target.value;
@@ -98,7 +101,33 @@ export default function App() {
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
-  useEffect(() => { if (session) loadWishlist(); else { setWishlist(null); setProducts([]); } }, [session]);
+  useEffect(() => { if (session) loadWishlist(); else { setWishlist(null); setProducts([]); setUpdateAnnouncementOpen(false); } }, [session]);
+
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    const key = `${UPDATE_ANNOUNCEMENT_ID}-${session.user.id}`;
+    setUpdateAnnouncementOpen(localStorage.getItem(key) !== 'dismissed');
+  }, [session?.user?.id]);
+
+  function dismissUpdateAnnouncement() {
+    if (session?.user?.id) localStorage.setItem(`${UPDATE_ANNOUNCEMENT_ID}-${session.user.id}`, 'dismissed');
+    setUpdateAnnouncementOpen(false);
+  }
+
+  async function updateApp() {
+    if (updateBusy) return;
+    setUpdateBusy(true);
+    try {
+      if ('serviceWorker' in navigator) {
+        const registration = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
+        if (registration) await registration.update();
+      }
+      window.location.reload();
+    } catch (error) {
+      setNotice('Could not check for an update. Please refresh the page and try again.');
+      setUpdateBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!session) { setGuideOpen(false); setCozyIntroOpen(false); setLensPhoto(null); return; }
@@ -399,9 +428,10 @@ export default function App() {
   if (!session) return <main className="auth-shell"><div className="auth-card"><Brand/><p className="eyebrow">A SHARED LITTLE SPACE</p><h1>{mode==='signin'?'Welcome back':'Make it yours'}</h1><p className="muted">A little place for all I want.</p><form onSubmit={authenticate} className="stack"><label>Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength="6" value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 6 characters"/></label><button className="primary" disabled={authBusy}>{authBusy?<LoaderCircle className="spin"/>:null}{mode==='signin'?'Sign in':'Create account'}</button></form><p className="switch">{mode==='signin'?'New to SkyCall?':'Already have an account?'} <button className="text-button" onClick={()=>{setMode(mode==='signin'?'signup':'signin');setNotice('');}}>{mode==='signin'?'Create an account':'Sign in'}</button></p>{notice&&<p className="notice">{notice}</p>}<p className="fine">Private by design · Made to be shared</p></div></main>;
 
   return <div className="app-shell">
-    <header className="topbar"><Brand/><div className="top-actions"><button className="guide-button" onClick={showGuide} aria-label="Show SkyCall guide"><CircleHelp size={17}/><span>Guide</span></button><label className="country-picker"><span className="sr-only">Your country and currency</span><select aria-label="Your country and currency" value={country} onChange={changeCountry}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><span className="user-email">{session.user.email}</span><button className="icon-button" title="Sign out" onClick={()=>supabase.auth.signOut()}><LogOut size={18}/></button></div></header>
+    <header className="topbar"><Brand/><div className="top-actions"><button className="guide-button" onClick={showGuide} aria-label="Show SkyCall guide"><CircleHelp size={17}/><span>Guide</span></button><label className="country-picker"><span className="sr-only">Your country and currency</span><select aria-label="Your country and currency" value={country} onChange={changeCountry}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><button className="update-app-button" onClick={updateApp} disabled={updateBusy} title="Check for and load the latest SkyCall version"><RefreshCw size={15} className={updateBusy?'spin':''}/><span>{updateBusy?'Checking…':'Update app'}</span></button><span className="user-email">{session.user.email}</span><button className="icon-button" title="Sign out" onClick={()=>supabase.auth.signOut()}><LogOut size={18}/></button></div></header>
     <main className="main-content">
       <section className="welcome"><div><p className="eyebrow">YOUR SHARED SPACE</p><h1>{wishlist?.name||'Our Wishlist'}<Heart className="heading-heart" size={25}/></h1><p className="muted">A little place for all I want.</p></div><button className="invite-button" onClick={makeInvite} disabled={inviteBusy}><Users size={17}/> {inviteBusy?'Creating…':'Invite someone'}</button></section>
+      {updateAnnouncementOpen&&<section className="update-announcement" role="status" aria-label="SkyCall update announcement"><div className="update-announcement-icon"><Heart size={19}/></div><div className="update-announcement-copy"><p className="eyebrow">A LITTLE SKYCall UPDATE</p><h2>SkyCall Hearts have arrived!</h2><p>Discover collectible love notes, send hearts to wishlist collaborators, and enjoy a few improvements to shared wishlists.</p></div><button className="icon-button" onClick={dismissUpdateAnnouncement} aria-label="Dismiss update announcement"><X size={18}/></button></section>}
       <section className="hearts-panel" aria-labelledby="hearts-title">
         <div className="hearts-heading"><div><p className="eyebrow">LITTLE THINGS, MEANINGFUL FEELINGS</p><h2 id="hearts-title"><Heart size={20}/> SkyCall Hearts</h2><p className="muted">Find a little love note while adding something to your wishlist.</p></div><span className="hearts-count">{hearts.length} collected</span></div>
         {heartNotice&&<p className="heart-notice" role="status">{heartNotice}<button className="text-button" onClick={()=>setHeartNotice('')} aria-label="Dismiss heart message"><X size={14}/></button></p>}
