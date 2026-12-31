@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Heart, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp, Store } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Heart, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp, Store, Camera } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 const blank = { name:'', description:'', price:'', min_price:'', max_price:'', sale_percentage:20, currency_code:'INR', country_code:'IN', product_url:'', image_url:'', category:'Wishlist', store_location:'', status:'wanted' };
@@ -47,6 +47,10 @@ export default function App() {
   const [products,setProducts] = useState([]);
   const [query,setQuery] = useState('');
   const [shopQuery,setShopQuery] = useState('');
+  const [lensPhoto,setLensPhoto] = useState(null);
+  const [lensPreview,setLensPreview] = useState('');
+  const [lensError,setLensError] = useState('');
+  const lensInputRef = useRef(null);
   const [filter,setFilter] = useState('all');
   const [showForm,setShowForm] = useState(false);
   const [editing,setEditing] = useState(null);
@@ -77,7 +81,7 @@ export default function App() {
   useEffect(() => { if (session) loadWishlist(); else { setWishlist(null); setProducts([]); } }, [session]);
 
   useEffect(() => {
-    if (!session) { setGuideOpen(false); setCozyIntroOpen(false); return; }
+    if (!session) { setGuideOpen(false); setCozyIntroOpen(false); setLensPhoto(null); return; }
     const seen=localStorage.getItem(`skycall-guide-${session.user.id}`);
     if (!seen) { setGuideStep(0); setFirstGuide(true); setGuideOpen(true); }
   }, [session]);
@@ -229,6 +233,38 @@ export default function App() {
     return match && (filter==='all'||p.status===filter);
   }),[products,query,filter]);
 
+  useEffect(() => {
+    if (!lensPhoto) { setLensPreview(''); return; }
+    const previewUrl=URL.createObjectURL(lensPhoto);
+    setLensPreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [lensPhoto]);
+
+  function chooseLensPhoto(event) {
+    const file=event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      event.target.value='';
+      setLensPhoto(null);
+      setLensError('Choose an image file to search.');
+      return;
+    }
+    if (file.size>10*1024*1024) {
+      event.target.value='';
+      setLensPhoto(null);
+      setLensError('Choose a photo smaller than 10 MB.');
+      return;
+    }
+    setLensError('');
+    setLensPhoto(file);
+  }
+
+  function clearLensPhoto() {
+    setLensPhoto(null);
+    setLensError('');
+    if (lensInputRef.current) lensInputRef.current.value='';
+  }
+
   if (loading) return <LoadingScreen />;
   if (!isSupabaseConfigured) return <Setup />;
   if (!session) return <main className="auth-shell"><div className="auth-card"><Brand/><p className="eyebrow">A SHARED LITTLE SPACE</p><h1>{mode==='signin'?'Welcome back':'Make it yours'}</h1><p className="muted">A little place for all I want.</p><form onSubmit={authenticate} className="stack"><label>Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength="6" value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 6 characters"/></label><button className="primary" disabled={authBusy}>{authBusy?<LoaderCircle className="spin"/>:null}{mode==='signin'?'Sign in':'Create account'}</button></form><p className="switch">{mode==='signin'?'New to SkyCall?':'Already have an account?'} <button className="text-button" onClick={()=>{setMode(mode==='signin'?'signup':'signin');setNotice('');}}>{mode==='signin'?'Create an account':'Sign in'}</button></p>{notice&&<p className="notice">{notice}</p>}<p className="fine">Private by design · Made to be shared</p></div></main>;
@@ -240,8 +276,17 @@ export default function App() {
       {notice&&<div className="notice banner">{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
       <section className="shop-finder" aria-labelledby="shop-finder-title">
         <div className="shop-finder-heading">
-          <div><p className="eyebrow">A LITTLE SOMETHING YOU LOVE?</p><h2 id="shop-finder-title">Find it at a supported shop</h2><p className="shop-finder-copy">Search a trusted retailer, then save your find straight to the wishlist.</p></div>
+          <div><p className="eyebrow">A LITTLE SOMETHING YOU LOVE?</p><h2 id="shop-finder-title">Find a product and save it</h2><p className="shop-finder-copy">Search by photo with Google Lens or look by name at these supported shops.</p></div>
           <span className="shop-country-chip">{countries[country].name} · {countries[country].currency}</span>
+        </div>
+        <div className="photo-search-panel">
+          <form className="photo-search-form" action="https://lens.google.com/upload" method="POST" encType="multipart/form-data" target="_blank" referrerPolicy="no-referrer">
+            <label className="photo-picker"><Camera size={19}/><span>{lensPhoto?'Choose a different photo':'Take or choose a product photo'}</span><input ref={lensInputRef} type="file" name="encoded_image" accept="image/*" capture="environment" onChange={chooseLensPhoto}/></label>
+            {lensPreview&&<div className="photo-preview"><img src={lensPreview} alt="Selected product to search"/><div><strong>Photo ready</strong><span>{lensPhoto?.name}</span></div></div>}
+            {lensPhoto&&<div className="photo-actions"><button className="primary" type="submit"><Search size={16}/> Search photo with Google Lens <ExternalLink size={14}/></button><button className="text-button" type="button" onClick={clearLensPhoto}>Remove photo</button></div>}
+          </form>
+          {lensError&&<p className="photo-error" role="alert">{lensError}</p>}
+          <p className="photo-privacy">Google Lens is free to use. When you search, the photo is sent to Google, and its results open in a new tab.</p>
         </div>
         <label className="shop-search"><Search size={18}/><span className="sr-only">Product to search for at supported shops</span><input type="search" value={shopQuery} onChange={e=>setShopQuery(e.target.value)} placeholder="What are you looking for?"/>{shopQuery&&<button type="button" className="shop-clear" onClick={()=>setShopQuery('')} aria-label="Clear product search"><X size={16}/></button>}</label>
         <div className="shop-grid">{retailerLinks(country,shopQuery.trim()).map(({name,href})=><article className="shop-card" key={name}>

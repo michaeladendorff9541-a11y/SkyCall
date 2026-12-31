@@ -29,7 +29,7 @@ Open the local URL shown by Vite.
 - Create an account with email and password.
 - The first account automatically gets an `Our Wishlist`.
 - Choose India (INR), Australia (AUD), or South Africa (ZAR) from the country selector. The selection is saved on that device and sets the default country and currency for new wishlist items; each saved item's prices remain in its recorded currency.
-- Use **Find it at a supported shop** to search the retailers for your country. Search opens the shop in a new tab; **Add to wishlist** quickly saves the product name and shop, and you can add a photo or budget later by editing the item.
+- Use **Find a product and save it** to take or choose a photo and search it with free Google Lens, or search the listed retailers for your country. Google Lens opens in a new tab and receives the photo you choose; retailer searches open their store. **Add to wishlist** quickly saves a typed product name and shop, and you can add a photo or budget later by editing the item.
 - Add a product name and optionally an image URL, a minimum/maximum budget, and a sale percentage target. Product cards offer search links to established retailers in the chosen country (India: Amazon/Flipkart; Australia: Amazon/eBay/JB Hi-Fi; South Africa: Takealot/Makro).
 - Retailer searches open their own sites; SkyCall does not automatically fetch listings, monitor prices, or send sale/push alerts in this free version.
 - A short first-sign-in guide explains the app, followed by a one-time cozy welcome note. Reopen the guide anytime with **Guide** in the top bar.

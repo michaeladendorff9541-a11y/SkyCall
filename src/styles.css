@@ -160,6 +160,124 @@
     color: #aaa197;
   }
 
+  .photo-search-panel {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 15px;
+    padding: 14px;
+    border: 1px solid #e6dbcd;
+    border-radius: 16px;
+    background: #fffdf9c9;
+  }
+
+  .photo-search-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .photo-picker {
+    position: relative;
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    overflow: hidden;
+    padding: 10px 14px;
+    border: 1px solid #dfd2c1;
+    border-radius: 11px;
+    background: #faf5ee;
+    color: #765f47;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .photo-picker:hover {
+    background: #f0e6d8;
+  }
+
+  .photo-picker:focus-within {
+    outline: 3px solid #b89b7b55;
+    outline-offset: 2px;
+  }
+
+  .photo-picker input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  .photo-preview {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 9px;
+    margin-left: auto;
+  }
+
+  .photo-preview img {
+    width: 48px;
+    height: 48px;
+    border: 1px solid #e6dbcd;
+    border-radius: 10px;
+    object-fit: cover;
+  }
+
+  .photo-preview div {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .photo-preview strong {
+    color: #51463b;
+    font-size: 11px;
+  }
+
+  .photo-preview span {
+    max-width: 180px;
+    overflow: hidden;
+    color: #9a9185;
+    font-size: 10px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .photo-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .photo-actions .primary {
+    min-height: 42px;
+    padding: 10px 13px;
+    font-size: 11px;
+  }
+
+  .photo-actions .text-button {
+    min-height: 40px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
+  .photo-privacy,
+  .photo-error {
+    margin: 0;
+    color: #978d80;
+    font-size: 10px;
+    line-height: 1.5;
+  }
+
+  .photo-error {
+    color: #9a493e;
+  }
+
   .shop-clear {
     display: grid;
     flex: 0 0 auto;
@@ -299,6 +417,34 @@
 
     .shop-country-chip {
       padding: 6px 9px;
+    }
+
+    .photo-search-panel {
+      padding: 12px;
+    }
+
+    .photo-search-form {
+      align-items: stretch;
+      flex-direction: column;
+    }
+
+    .photo-picker {
+      width: 100%;
+    }
+
+    .photo-preview {
+      margin-left: 0;
+    }
+
+    .photo-actions {
+      align-items: stretch;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .photo-actions .primary,
+    .photo-actions .text-button {
+      width: 100%;
     }
   }
 
