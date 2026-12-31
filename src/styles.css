@@ -1291,3 +1291,56 @@ body {
     border-radius: 19px;
   }
 }
+
+
+/* SkyCall Hearts — quiet, cozy collectibles */
+.hearts-panel {
+  margin: 26px 0 30px;
+  padding: 22px;
+  border: 1px solid #eaded7;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #fffaf7, #fffdfb);
+}
+.hearts-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:16px; }
+.hearts-heading h2 { display:flex; align-items:center; gap:9px; margin:4px 0 5px; color:#604b4b; font:600 23px/1.2 Georgia,serif; }
+.hearts-heading h2 svg { color:#d68b99; }
+.hearts-heading .muted { margin:0; }
+.hearts-count { flex:none; padding:7px 11px; border-radius:999px; background:#f7e9e8; color:#986c70; font-size:12px; }
+.heart-notice { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:12px 0; padding:11px 13px; border-radius:13px; background:#f9eeeb; color:#77565a; font-size:13px; line-height:1.5; }
+.heart-notice .text-button { flex:none; }
+.hearts-empty { margin:12px 0; padding:17px; border-radius:14px; background:#fff4f1; color:#8b7270; font-size:13px; line-height:1.6; }
+.hearts-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(155px,1fr)); gap:12px; }
+.heart-item { display:flex; min-width:0; flex-direction:column; align-items:center; gap:6px; padding:15px 12px; border:1px solid #f0e4df; border-radius:17px; background:#fff; text-align:center; }
+.heart-glyph { display:block; font-size:35px; line-height:1.1; text-shadow:0 3px 10px #d98c9b22; }
+.heart-item strong { color:#665353; font:600 14px/1.3 Georgia,serif; }
+.heart-rarity { color:#a28b83; font-size:10px; letter-spacing:.08em; text-transform:uppercase; }
+.rarity-rare { color:#b47d65; }
+.rarity-epic { color:#9682b5; }
+.rarity-legendary { color:#b18b43; }
+.heart-item p { margin:3px 0 5px; color:#8a7772; font:italic 12px/1.5 Georgia,serif; }
+.heart-gift-controls { display:grid; width:100%; gap:7px; margin-top:auto; }
+.heart-gift-controls select { width:100%; min-width:0; padding:8px; border:1px solid #eaded7; border-radius:10px; background:#fffaf7; color:#725f59; font-size:11px; }
+.heart-gift-controls .soft-button { width:100%; font-size:11px; }
+.incoming-hearts { margin:12px 0 17px; padding:14px; border-radius:15px; background:#fff4f1; }
+.incoming-hearts h3 { margin:0 0 9px; color:#77585a; font:600 16px Georgia,serif; }
+.incoming-heart { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid #f0dfda; }
+.incoming-heart .heart-glyph { flex:none; font-size:27px; }
+.incoming-heart div { display:grid; flex:1; min-width:0; gap:3px; }
+.incoming-heart strong { color:#665353; font-size:12px; }
+.incoming-heart div span { color:#8a7772; font-size:11px; line-height:1.4; }
+.incoming-heart .primary { padding:7px 11px; font-size:11px; }
+.incoming-heart .text-button { font-size:11px; }
+.hearts-footnote { margin:15px 0 0; color:#a18d85; font-size:11px; line-height:1.5; }
+@media(max-width:560px) {
+ .hearts-panel { padding:17px 14px; border-radius:19px; }
+ .hearts-heading { gap:8px; }
+ .hearts-heading h2 { font-size:20px; }
+ .hearts-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+ .heart-item { padding:13px 9px; }
+ .incoming-heart { flex-wrap:wrap; }
+ .incoming-heart div { min-width:calc(100% - 45px); }
+}
+
+
+/* Signed-in update announcement and manual refresh */
+.update-announcement{display:flex;align-items:flex-start;gap:14px;margin:0 0 22px;padding:18px 19px;border:1px solid #e5d7c5;border-radius:17px;background:linear-gradient(115deg,#fffaf2,#f3e9df);box-shadow:0 8px 24px #67533b0a}.update-announcement-icon{display:grid;flex:0 0 40px;width:40px;height:40px;place-items:center;border-radius:14px;background:#eadccd;color:#94765a}.update-announcement-copy{flex:1;min-width:0}.update-announcement-copy .eyebrow{margin:0 0 5px}.update-announcement-copy h2{margin:0 0 5px;color:#51463b;font:700 17px Manrope,sans-serif}.update-announcement-copy p:last-child{margin:0;color:#82796d;font-size:12px;line-height:1.55}.update-app-button{display:inline-flex;align-items:center;gap:7px;border:1px solid #ded4c5;border-radius:10px;background:#f8f4ed;color:#75624d;padding:9px 11px;font-size:11px;font-weight:700}.update-app-button:disabled{opacity:.65;cursor:wait}.update-app-button:hover{background:#eee6da}@media(max-width:560px){.update-app-button{padding:8px}.update-app-button span{display:none}.update-announcement{padding:15px 13px;gap:10px}.update-announcement-icon{flex-basis:34px;width:34px;height:34px}.update-announcement-copy h2{font-size:15px}}

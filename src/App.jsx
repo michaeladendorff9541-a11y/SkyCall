@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp, Store, Camera } from 'lucide-react';
+import { Heart, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp, Store, Camera, RefreshCw } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
 
+const UPDATE_ANNOUNCEMENT_ID = 'skycall-hearts-launch-2026-12';
 const blank = { name:'', description:'', price:'', min_price:'', max_price:'', sale_percentage:20, currency_code:'INR', country_code:'IN', product_url:'', image_url:'', category:'Wishlist', store_location:'', status:'wanted' };
 const countries = {
   IN: { name:'India', locale:'en-IN', currency:'INR', symbol:'₹', fractionDigits:0 },
@@ -64,6 +65,14 @@ export default function App() {
   const [guideStep,setGuideStep] = useState(0);
   const [firstGuide,setFirstGuide] = useState(false);
   const [cozyIntroOpen,setCozyIntroOpen] = useState(false);
+  const [hearts,setHearts] = useState([]);
+  const [incomingHearts,setIncomingHearts] = useState([]);
+  const [collaborators,setCollaborators] = useState([]);
+  const [heartRecipient,setHeartRecipient] = useState({});
+  const [heartBusy,setHeartBusy] = useState('');
+  const [heartNotice,setHeartNotice] = useState('');
+  const [updateAnnouncementOpen,setUpdateAnnouncementOpen] = useState(false);
+  const [updateBusy,setUpdateBusy] = useState(false);
 
   function changeCountry(event) {
     const selected = event.target.value;
@@ -92,7 +101,33 @@ export default function App() {
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
-  useEffect(() => { if (session) loadWishlist(); else { setWishlist(null); setProducts([]); } }, [session]);
+  useEffect(() => { if (session) loadWishlist(); else { setWishlist(null); setProducts([]); setUpdateAnnouncementOpen(false); } }, [session]);
+
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    const key = `${UPDATE_ANNOUNCEMENT_ID}-${session.user.id}`;
+    setUpdateAnnouncementOpen(localStorage.getItem(key) !== 'dismissed');
+  }, [session?.user?.id]);
+
+  function dismissUpdateAnnouncement() {
+    if (session?.user?.id) localStorage.setItem(`${UPDATE_ANNOUNCEMENT_ID}-${session.user.id}`, 'dismissed');
+    setUpdateAnnouncementOpen(false);
+  }
+
+  async function updateApp() {
+    if (updateBusy) return;
+    setUpdateBusy(true);
+    try {
+      if ('serviceWorker' in navigator) {
+        const registration = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
+        if (registration) await registration.update();
+      }
+      window.location.reload();
+    } catch (error) {
+      setNotice('Could not check for an update. Please refresh the page and try again.');
+      setUpdateBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!session) { setGuideOpen(false); setCozyIntroOpen(false); setLensPhoto(null); return; }
@@ -164,6 +199,7 @@ export default function App() {
         .order('created_at',{ascending:false});
       if (productsError) throw productsError;
       setProducts(items || []);
+      await refreshHearts(activeWishlist.id);
     } catch (error) {
       setNotice(`SkyCall could not load your wishlist: ${error instanceof Error ? error.message : 'Please try again.'}`);
       setWishlist(null);
@@ -171,6 +207,60 @@ export default function App() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function refreshHearts(wishlistId=wishlist?.id) {
+    if (!wishlistId || !supabase) return;
+    try {
+      const {data,error}=await supabase.rpc('get_my_skycall_hearts',{p_wishlist_id:wishlistId});
+      if (error) throw error;
+      setHearts(data?.hearts||[]);
+      setIncomingHearts(data?.incoming||[]);
+      setCollaborators(data?.collaborators||[]);
+    } catch(error) {
+      setHeartNotice(error instanceof Error?error.message:'Could not load SkyCall Hearts.');
+    }
+  }
+
+  async function checkHeartDiscovery(product) {
+    if (!product?.id) return;
+    try {
+      const {data,error}=await supabase.rpc('get_my_heart_discovery',{p_product_id:product.id});
+      if (error) throw error;
+      if (data?.won) {
+        setHeartNotice('A little surprise! You found '+data.name+' — '+data.rarity+'. “'+data.note+'”');
+        await refreshHearts(product.wishlist_id);
+      }
+    } catch(error) {
+      setHeartNotice(error instanceof Error?error.message:'Your item was saved, but the heart discovery could not be checked.');
+    }
+  }
+
+  async function sendHeart(heartId) {
+    const recipientId=heartRecipient[heartId];
+    if (!recipientId || !wishlist || heartBusy) return;
+    setHeartBusy(heartId); setHeartNotice('');
+    try {
+      const {error}=await supabase.rpc('send_skycall_heart',{p_heart_id:heartId,p_recipient_id:recipientId,p_wishlist_id:wishlist.id});
+      if (error) throw error;
+      setHeartNotice('Your heart is on its way. It will transfer when they accept it.');
+      await refreshHearts(wishlist.id);
+    } catch(error) {
+      setHeartNotice(error instanceof Error?error.message:'Could not send this heart.');
+    } finally { setHeartBusy(''); }
+  }
+
+  async function respondToHeart(giftId,accept) {
+    if (heartBusy) return;
+    setHeartBusy(giftId); setHeartNotice('');
+    try {
+      const {error}=await supabase.rpc('respond_skycall_heart_gift',{p_gift_id:giftId,p_accept:accept});
+      if (error) throw error;
+      setHeartNotice(accept?'A heart has joined your collection.':'Gift declined.');
+      await refreshHearts(wishlist.id);
+    } catch(error) {
+      setHeartNotice(error instanceof Error?error.message:'Could not respond to this gift.');
+    } finally { setHeartBusy(''); }
   }
 
   async function authenticate(e) {
@@ -214,6 +304,7 @@ export default function App() {
       else {
         setProducts(old=>[data,...old]);
         setShopQuery('');
+        await checkHeartDiscovery(data);
         setNotice(`Added “${name}” to your wishlist. You can add a photo or budget by editing it.`);
       }
     } catch (error) {
@@ -243,7 +334,7 @@ export default function App() {
         ? await supabase.from('products').update(payload).eq('id',editing.id).select().single()
         : await supabase.from('products').insert(payload).select().single();
       if (result.error) setNotice(result.error.message);
-      else { setProducts(old=>editing?old.map(p=>p.id===editing.id?result.data:p):[result.data,...old]); setShowForm(false); }
+      else { setProducts(old=>editing?old.map(p=>p.id===editing.id?result.data:p):[result.data,...old]); setShowForm(false); if(!editing) await checkHeartDiscovery(result.data); }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Could not save this item. Please try again.');
     } finally {
@@ -337,9 +428,17 @@ export default function App() {
   if (!session) return <main className="auth-shell"><div className="auth-card"><Brand/><p className="eyebrow">A SHARED LITTLE SPACE</p><h1>{mode==='signin'?'Welcome back':'Make it yours'}</h1><p className="muted">A little place for all I want.</p><form onSubmit={authenticate} className="stack"><label>Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength="6" value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 6 characters"/></label><button className="primary" disabled={authBusy}>{authBusy?<LoaderCircle className="spin"/>:null}{mode==='signin'?'Sign in':'Create account'}</button></form><p className="switch">{mode==='signin'?'New to SkyCall?':'Already have an account?'} <button className="text-button" onClick={()=>{setMode(mode==='signin'?'signup':'signin');setNotice('');}}>{mode==='signin'?'Create an account':'Sign in'}</button></p>{notice&&<p className="notice">{notice}</p>}<p className="fine">Private by design · Made to be shared</p></div></main>;
 
   return <div className="app-shell">
-    <header className="topbar"><Brand/><div className="top-actions"><button className="guide-button" onClick={showGuide} aria-label="Show SkyCall guide"><CircleHelp size={17}/><span>Guide</span></button><label className="country-picker"><span className="sr-only">Your country and currency</span><select aria-label="Your country and currency" value={country} onChange={changeCountry}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><span className="user-email">{session.user.email}</span><button className="icon-button" title="Sign out" onClick={()=>supabase.auth.signOut()}><LogOut size={18}/></button></div></header>
+    <header className="topbar"><Brand/><div className="top-actions"><button className="guide-button" onClick={showGuide} aria-label="Show SkyCall guide"><CircleHelp size={17}/><span>Guide</span></button><label className="country-picker"><span className="sr-only">Your country and currency</span><select aria-label="Your country and currency" value={country} onChange={changeCountry}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><button className="update-app-button" onClick={updateApp} disabled={updateBusy} title="Check for and load the latest SkyCall version"><RefreshCw size={15} className={updateBusy?'spin':''}/><span>{updateBusy?'Checking…':'Update app'}</span></button><span className="user-email">{session.user.email}</span><button className="icon-button" title="Sign out" onClick={()=>supabase.auth.signOut()}><LogOut size={18}/></button></div></header>
     <main className="main-content">
-      <section className="welcome"><div><p className="eyebrow">YOUR SHARED SPACE</p><h1>{wishlist?.name||'Our Wishlist'}<Heart className="heading-heart" size={25}/></h1><p className="muted">A little place for all I want.</p></div><button className="invite-button" onClick={makeInvite} disabled={inviteBusy}><Users size={17}/> {inviteBusy?'Creating…':'Invite her'}</button></section>
+      <section className="welcome"><div><p className="eyebrow">YOUR SHARED SPACE</p><h1>{wishlist?.name||'Our Wishlist'}<Heart className="heading-heart" size={25}/></h1><p className="muted">A little place for all I want.</p></div><button className="invite-button" onClick={makeInvite} disabled={inviteBusy}><Users size={17}/> {inviteBusy?'Creating…':'Invite someone'}</button></section>
+      {updateAnnouncementOpen&&<section className="update-announcement" role="status" aria-label="SkyCall update announcement"><div className="update-announcement-icon"><Heart size={19}/></div><div className="update-announcement-copy"><p className="eyebrow">A LITTLE SKYCall UPDATE</p><h2>SkyCall Hearts have arrived!</h2><p>Discover collectible love notes, send hearts to wishlist collaborators, and enjoy a few improvements to shared wishlists.</p></div><button className="icon-button" onClick={dismissUpdateAnnouncement} aria-label="Dismiss update announcement"><X size={18}/></button></section>}
+      <section className="hearts-panel" aria-labelledby="hearts-title">
+        <div className="hearts-heading"><div><p className="eyebrow">LITTLE THINGS, MEANINGFUL FEELINGS</p><h2 id="hearts-title"><Heart size={20}/> SkyCall Hearts</h2><p className="muted">Find a little love note while adding something to your wishlist.</p></div><span className="hearts-count">{hearts.length} collected</span></div>
+        {heartNotice&&<p className="heart-notice" role="status">{heartNotice}<button className="text-button" onClick={()=>setHeartNotice('')} aria-label="Dismiss heart message"><X size={14}/></button></p>}
+        {incomingHearts.length>0&&<div className="incoming-hearts"><h3>Hearts sent to you</h3>{incomingHearts.map(g=><article className="incoming-heart" key={g.gift_id}><span className="heart-glyph" style={{color:g.color}}>♥</span><div><strong>{g.name}</strong><span>{g.rarity} · “{g.note}”</span></div><button className="primary" disabled={Boolean(heartBusy)} onClick={()=>respondToHeart(g.gift_id,true)}>{heartBusy===g.gift_id?'…':'Accept'}</button><button className="text-button" disabled={Boolean(heartBusy)} onClick={()=>respondToHeart(g.gift_id,false)}>Decline</button></article>)}</div>}
+        {hearts.length===0?<p className="hearts-empty">Your collection is waiting for its first little heart. Add something new to your wishlist for a chance to find one.</p>:<div className="hearts-grid">{hearts.map(h=><article className="heart-item" key={h.id}><span className="heart-glyph" style={{color:h.color}}>♥</span><strong>{h.name}</strong><span className={'heart-rarity rarity-'+h.rarity}>{h.rarity}</span><p>“{h.note}”</p>{collaborators.length>0&&<div className="heart-gift-controls"><select aria-label={'Choose recipient for '+h.name} value={heartRecipient[h.id]||''} onChange={e=>setHeartRecipient(old=>({...old,[h.id]:e.target.value}))}><option value="">Send to a collaborator…</option>{collaborators.map((c,i)=><option key={c.user_id} value={c.user_id}>Collaborator {i+1}</option>)}</select><button className="soft-button" disabled={!heartRecipient[h.id]||Boolean(heartBusy)} onClick={()=>sendHeart(h.id)}>{heartBusy===h.id?'Sending…':'Gift this heart'}</button></div>}</article>)}</div>}
+        <p className="hearts-footnote">Your first new wishlist item each UTC day has a 20% discovery chance. If a heart appears, its rarity is random: Common 65%, Rare 23%, Epic 10%, Legendary 2%. Gifts transfer ownership only after the recipient accepts.</p>
+      </section>
       {notice&&<div className="notice banner">{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
       <section className="shop-finder" aria-labelledby="shop-finder-title">
         <div className="shop-finder-heading">
