@@ -190,15 +190,18 @@ body {
 }
 
 .product-card {
-  border-color: #e8dfd3;
+  border: 1px solid #ddcfbd;
+  outline: 1px solid #eee6dc;
+  outline-offset: 2px;
   border-radius: 21px;
-  box-shadow: 0 7px 20px #54452f0b, 0 1px 2px #54452f08;
+  box-shadow: 0 7px 20px #54452f0b, 0 1px 2px #54452f08, inset 0 1px #fff;
   transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
 }
 
 .product-card:hover {
   transform: translateY(-5px);
-  border-color: #d8c7b1;
+  border-color: #cbb79f;
+  outline-color: #e3d5c4;
   box-shadow: 0 18px 35px #54452f14, 0 3px 8px #54452f09;
 }
 
