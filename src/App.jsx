@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp, Store, Camera, MessageSquare, Send } from 'lucide-react';
+import { Heart, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp, Store, Camera } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 const blank = { name:'', description:'', price:'', min_price:'', max_price:'', sale_percentage:20, currency_code:'INR', country_code:'IN', product_url:'', image_url:'', category:'Wishlist', store_location:'', status:'wanted' };
@@ -19,7 +19,6 @@ const retailerNames = {
   AU: ['Amazon Australia','eBay Australia','JB Hi-Fi'],
   ZA: ['Takealot','Makro'],
 };
-const suggestionRecipient = 'Michael.skycall@gmail.com';
 const guideSteps = [
   { title:'Welcome to SkyCall', text:'A cozy little space for the things you love, the things you need, and thoughtful finds to share.', icon:Heart },
   { title:'Add a lovely find', text:'Save a product by name or image, then add a photo, description, price, or shopping link.', icon:Plus },
@@ -65,8 +64,6 @@ export default function App() {
   const [guideStep,setGuideStep] = useState(0);
   const [firstGuide,setFirstGuide] = useState(false);
   const [cozyIntroOpen,setCozyIntroOpen] = useState(false);
-  const [suggestionsOpen,setSuggestionsOpen] = useState(false);
-  const [suggestionText,setSuggestionText] = useState('');
 
   function changeCountry(event) {
     const selected = event.target.value;
@@ -107,14 +104,6 @@ export default function App() {
   }
 
   function showGuide() { setFirstGuide(false); setGuideStep(0); setGuideOpen(true); }
-  function sendSuggestion(event) {
-    event.preventDefault();
-    const message=suggestionText.trim();
-    if (!message) return;
-    const subject=encodeURIComponent('SkyCall suggestion');
-    const body=encodeURIComponent(message);
-    window.location.href=`mailto:${suggestionRecipient}?subject=${subject}&body=${body}`;
-  }
 
   async function loadWishlist() {
     setLoading(true); setNotice('');
@@ -281,7 +270,7 @@ export default function App() {
   if (!session) return <main className="auth-shell"><div className="auth-card"><Brand/><p className="eyebrow">A SHARED LITTLE SPACE</p><h1>{mode==='signin'?'Welcome back':'Make it yours'}</h1><p className="muted">A little place for all I want.</p><form onSubmit={authenticate} className="stack"><label>Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength="6" value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 6 characters"/></label><button className="primary" disabled={authBusy}>{authBusy?<LoaderCircle className="spin"/>:null}{mode==='signin'?'Sign in':'Create account'}</button></form><p className="switch">{mode==='signin'?'New to SkyCall?':'Already have an account?'} <button className="text-button" onClick={()=>{setMode(mode==='signin'?'signup':'signin');setNotice('');}}>{mode==='signin'?'Create an account':'Sign in'}</button></p>{notice&&<p className="notice">{notice}</p>}<p className="fine">Private by design · Made to be shared</p></div></main>;
 
   return <div className="app-shell">
-    <header className="topbar"><Brand/><div className="top-actions"><button className="guide-button" onClick={showGuide} aria-label="Show SkyCall guide"><CircleHelp size={17}/><span>Guide</span></button><button className="guide-button suggestion-button" onClick={()=>setSuggestionsOpen(true)} aria-label="Send a suggestion"><MessageSquare size={16}/><span>Suggestions</span></button><label className="country-picker"><span className="sr-only">Your country and currency</span><select aria-label="Your country and currency" value={country} onChange={changeCountry}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><span className="user-email">{session.user.email}</span><button className="icon-button" title="Sign out" onClick={()=>supabase.auth.signOut()}><LogOut size={18}/></button></div></header>
+    <header className="topbar"><Brand/><div className="top-actions"><button className="guide-button" onClick={showGuide} aria-label="Show SkyCall guide"><CircleHelp size={17}/><span>Guide</span></button><label className="country-picker"><span className="sr-only">Your country and currency</span><select aria-label="Your country and currency" value={country} onChange={changeCountry}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><span className="user-email">{session.user.email}</span><button className="icon-button" title="Sign out" onClick={()=>supabase.auth.signOut()}><LogOut size={18}/></button></div></header>
     <main className="main-content">
       <section className="welcome"><div><p className="eyebrow">YOUR SHARED SPACE</p><h1>{wishlist?.name||'Our Wishlist'}<Heart className="heading-heart" size={25}/></h1><p className="muted">A little place for all I want.</p></div><button className="invite-button" onClick={makeInvite} disabled={inviteBusy}><Users size={17}/> {inviteBusy?'Creating…':'Invite her'}</button></section>
       {notice&&<div className="notice banner">{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
@@ -317,7 +306,6 @@ export default function App() {
       <footer>SkyCall <span>·</span> A little place for all I want.</footer>
     </main>
     {guideOpen&&<GuideModal step={guideStep} setStep={setGuideStep} onClose={closeGuide} onComplete={completeGuide}/>}
-    {suggestionsOpen&&<div className="modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setSuggestionsOpen(false)}}><section className="modal suggestion-modal" role="dialog" aria-modal="true" aria-labelledby="suggestion-title"><div className="modal-head"><div><p className="eyebrow">HELP MAKE SKYCALL LOVELIER</p><h2 id="suggestion-title">Send a suggestion</h2></div><button className="icon-button" onClick={()=>setSuggestionsOpen(false)} aria-label="Close suggestions"><X/></button></div><p className="muted suggestion-intro">Your email app will open with this message addressed to <strong>{suggestionRecipient}</strong>. Review it and tap Send to share. If no email app is set up on your device, the button may not open.</p><form className="suggestion-form" onSubmit={sendSuggestion}><label htmlFor="suggestion-message">Your suggestion<textarea id="suggestion-message" value={suggestionText} onChange={event=>setSuggestionText(event.target.value)} maxLength={1000} required autoFocus placeholder="What would make SkyCall easier or more useful?"/></label><div className="form-footer"><button type="button" className="secondary" onClick={()=>setSuggestionsOpen(false)}>Cancel</button><button type="submit" className="primary"><Send size={16}/> Open email</button></div></form></section></div>}
     {showForm&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowForm(false)}}><section className="modal"><div className="modal-head"><div><p className="eyebrow">{editing?'MAKE A CHANGE':'SAVE SOMETHING LOVELY'}</p><h2>{editing?'Edit product':'Add to the wishlist'}</h2></div><button className="icon-button" onClick={()=>setShowForm(false)}><X/></button></div><form onSubmit={saveProduct} className="form-grid"><label className="full">Product name *<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="What caught your eye?"/></label><label className="full">Description<textarea value={form.description||''} onChange={e=>setForm({...form,description:e.target.value})} placeholder="A few details…"/></label><label>Country & currency<select value={form.country_code} onChange={e=>{const selected=e.target.value;setForm({...form,country_code:selected,currency_code:countries[selected].currency});setCountry(selected);localStorage.setItem('skycall-country',selected);}}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><label>Current price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.price??''} onChange={e=>setForm({...form,price:e.target.value})} placeholder="Optional"/></label><label>Minimum price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.min_price??''} onChange={e=>setForm({...form,min_price:e.target.value})} placeholder="Optional"/></label><label>Maximum price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.max_price??''} onChange={e=>setForm({...form,max_price:e.target.value})} placeholder="Optional"/></label><label>Sale target (%)<input type="number" min="1" max="100" step="1" value={form.sale_percentage??20} onChange={e=>setForm({...form,sale_percentage:e.target.value})} required/></label><p className="form-hint full">Saved with this item. Automatic price monitoring and push alerts aren’t available in the free version.</p><label>Category<input value={form.category||''} onChange={e=>setForm({...form,category:e.target.value})} placeholder="Fashion, home…"/></label><label className="full">Product image URL<input type="url" value={form.image_url||''} onChange={e=>setForm({...form,image_url:e.target.value})} placeholder="https://…"/></label><label className="full">Shopping link<input type="url" value={form.product_url||''} onChange={e=>setForm({...form,product_url:e.target.value})} placeholder="https://…"/></label><label className="full">Store / location<input value={form.store_location||''} onChange={e=>setForm({...form,store_location:e.target.value})} placeholder={`Store name or city in ${countries[form.country_code].name}`}/></label><label>Status<select value={form.status||'wanted'} onChange={e=>setForm({...form,status:e.target.value})}><option value="wanted">Still wanted</option><option value="purchased">Bought</option></select></label><div className="form-footer full"><button type="button" className="secondary" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary" disabled={saving}>{saving?'Saving…':'Save product'}</button></div></form></section></div>}
   </div>;
 }
