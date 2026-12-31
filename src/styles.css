@@ -1034,6 +1034,48 @@ body {
   background: #f6efe6;
 }
 
+.suggestion-intro {
+  margin: -7px 0 20px;
+  font-size: 12px;
+}
+
+.suggestion-intro strong {
+  color: #66533f;
+  overflow-wrap: anywhere;
+}
+
+.suggestion-form {
+  display: grid;
+  gap: 14px;
+}
+
+.suggestion-form label {
+  display: grid;
+  gap: 7px;
+  color: #756d62;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.suggestion-form textarea {
+  width: 100%;
+  min-height: 135px;
+  padding: 12px 13px;
+  border: 1px solid #e5ddd1;
+  border-radius: 10px;
+  outline: none;
+  background: #fffdf9;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.suggestion-form textarea:focus {
+  border-color: #b8a187;
+  box-shadow: 0 0 0 3px #b8a18720;
+}
+
 .country-picker select {
   max-width: 180px;
   min-height: 38px;
@@ -1201,6 +1243,22 @@ body {
 }
 
 @media (max-width: 560px) {
+  .topbar {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+
+  .brand {
+    gap: 7px;
+    font-size: 18px;
+  }
+
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+  }
+
   .main-content {
     padding-top: 22px;
   }
@@ -1230,15 +1288,20 @@ body {
   }
 
   .country-picker select {
-    max-width: 112px;
-    padding-left: 9px;
-    font-size: 10px;
+    max-width: 78px;
+    min-height: 34px;
+    padding: 0 17px 0 7px;
+    font-size: 9px;
   }
 
   .guide-button {
-    width: 34px;
-    min-height: 34px;
+    width: 32px;
+    min-height: 32px;
     padding: 0;
+  }
+
+  .icon-button {
+    padding: 7px;
   }
 
   .guide-button span {
