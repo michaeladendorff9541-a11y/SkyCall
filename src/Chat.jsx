@@ -1,0 +1,148 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, Check, Copy, MessageCircle, Plus, Send, ShieldCheck, Users, X } from 'lucide-react';
+import { supabase } from './supabase';
+
+export default function Chat({session,onClose}) {
+  const uid=session.user.id;
+  const [code,setCode]=useState('');
+  const [codeInput,setCodeInput]=useState('');
+  const [connections,setConnections]=useState([]);
+  const [requests,setRequests]=useState([]);
+  const [conversations,setConversations]=useState([]);
+  const [profiles,setProfiles]=useState({});
+  const [active,setActive]=useState(null);
+  const [messages,setMessages]=useState([]);
+  const [draft,setDraft]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [notice,setNotice]=useState('');
+  const [groupOpen,setGroupOpen]=useState(false);
+  const [groupTitle,setGroupTitle]=useState('');
+  const [selected,setSelected]=useState([]);
+
+  const refresh=useCallback(async()=>{
+    const [codeResult,linkResult,chatResult]=await Promise.all([
+      supabase.rpc('get_my_chat_code'),
+      supabase.from('skycall_chat_connections').select('id,requester_id,addressee_id,status,created_at').or('requester_id.eq.'+uid+',addressee_id.eq.'+uid).order('created_at',{ascending:false}),
+      supabase.from('skycall_chat_conversations').select('id,kind,title,created_at,skycall_chat_members(user_id)').order('created_at',{ascending:false})
+    ]);
+    if(codeResult.error)throw codeResult.error;
+    if(linkResult.error)throw linkResult.error;
+    if(chatResult.error)throw chatResult.error;
+    setCode(codeResult.data||'');
+    const rows=linkResult.data||[];
+    const accepted=rows.filter(x=>x.status==='accepted').map(x=>({...x,other:x.requester_id===uid?x.addressee_id:x.requester_id}));
+    setConnections(accepted);
+    setRequests(rows.filter(x=>x.status==='pending'&&x.addressee_id===uid));
+    const ids=[...new Set(accepted.map(x=>x.other))];
+    if(ids.length){
+      const {data,error}=await supabase.from('skycall_chat_profiles').select('user_id,account_code').in('user_id',ids);
+      if(error)throw error;
+      setProfiles(Object.fromEntries((data||[]).map(p=>[p.user_id,p.account_code])));
+    } else setProfiles({});
+    setConversations((chatResult.data||[]).map(c=>({...c,memberIds:(c.skycall_chat_members||[]).map(m=>m.user_id)})));
+  },[uid]);
+
+  useEffect(()=>{refresh().catch(e=>setNotice(e.message||'Could not load private chat.'));},[refresh]);
+
+  useEffect(()=>{
+    if(!active?.id){setMessages([]);return;}
+    let alive=true;
+    const load=async()=>{
+      const {data,error}=await supabase.from('skycall_chat_messages').select('id,conversation_id,sender_id,body,created_at').eq('conversation_id',active.id).order('created_at',{ascending:true}).limit(200);
+      if(error)throw error;
+      if(alive)setMessages(data||[]);
+    };
+    load().catch(e=>setNotice(e.message||'Could not load messages.'));
+    const channel=supabase.channel('skycall-chat-'+active.id)
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'skycall_chat_messages',filter:'conversation_id=eq.'+active.id},payload=>{
+        if(alive)setMessages(old=>old.some(m=>m.id===payload.new.id)?old:[...old,payload.new]);
+      }).subscribe();
+    return()=>{alive=false;supabase.removeChannel(channel);};
+  },[active?.id]);
+
+  const personLabel=id=>profiles[id]||('SkyCall member '+String(id||'').slice(0,5).toUpperCase());
+  const chatName=c=>c.kind==='group'?(c.title||'Group chat'):personLabel((c.memberIds||[]).find(id=>id!==uid));
+  const sorted=useMemo(()=>[...conversations].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)),[conversations]);
+
+  const addByCode=async e=>{
+    e.preventDefault();if(!codeInput.trim()||busy)return;
+    setBusy(true);setNotice('');
+    try{
+      const {error}=await supabase.rpc('request_skycall_connection',{p_code:codeInput.trim().toUpperCase()});
+      if(error)throw error;
+      setCodeInput('');setNotice('Request sent. They must accept before either of you can start a chat.');
+      await refresh();
+    }catch(e2){setNotice(e2.message||'Could not send the request.');}
+    finally{setBusy(false);}
+  };
+  const answerRequest=async(id,accept)=>{
+    setBusy(true);setNotice('');
+    try{
+      const {error}=await supabase.rpc('respond_skycall_connection',{p_connection_id:id,p_accept:accept});
+      if(error)throw error;
+      setNotice(accept?'Connection accepted. You can now start a private chat.':'Request declined.');
+      await refresh();
+    }catch(e){setNotice(e.message||'Could not update the request.');}
+    finally{setBusy(false);}
+  };
+  const openDirect=async other=>{
+    setBusy(true);setNotice('');
+    try{
+      const {data,error}=await supabase.rpc('create_skycall_conversation',{p_kind:'direct',p_title:null,p_member_ids:[other]});
+      if(error)throw error;
+      await refresh();
+      const {data:row,error:rowError}=await supabase.from('skycall_chat_conversations').select('id,kind,title,created_at,skycall_chat_members(user_id)').eq('id',data).single();
+      if(rowError)throw rowError;
+      setActive({...row,memberIds:(row.skycall_chat_members||[]).map(m=>m.user_id)});
+    }catch(e){setNotice(e.message||'Could not open the conversation.');}
+    finally{setBusy(false);}
+  };
+  const makeGroup=async e=>{
+    e.preventDefault();if(!selected.length||busy)return;
+    setBusy(true);setNotice('');
+    try{
+      const {data,error}=await supabase.rpc('create_skycall_conversation',{p_kind:'group',p_title:groupTitle.trim()||'Our group',p_member_ids:selected});
+      if(error)throw error;
+      setGroupOpen(false);setSelected([]);setGroupTitle('');
+      await refresh();
+      const {data:row,error:rowError}=await supabase.from('skycall_chat_conversations').select('id,kind,title,created_at,skycall_chat_members(user_id)').eq('id',data).single();
+      if(rowError)throw rowError;
+      setActive({...row,memberIds:(row.skycall_chat_members||[]).map(m=>m.user_id)});
+    }catch(e){setNotice(e.message||'Could not create the group.');}
+    finally{setBusy(false);}
+  };
+  const send=async e=>{
+    e.preventDefault();const body=draft.trim();if(!body||!active||busy)return;
+    setBusy(true);
+    try{
+      const {error}=await supabase.from('skycall_chat_messages').insert({conversation_id:active.id,sender_id:uid,body});
+      if(error)throw error;
+      setDraft('');
+    }catch(e){setNotice(e.message||'Message could not be sent.');}
+    finally{setBusy(false);}
+  };
+  const copyCode=async()=>{
+    try{await navigator.clipboard.writeText(code);setNotice('Your SkyCall code has been copied.');}
+    catch{setNotice('Your SkyCall code is '+code);}
+  };
+
+  return <div className="chat-overlay" role="dialog" aria-modal="true" aria-label="SkyCall Chat">
+    <section className="chat-window">
+      <header className="chat-header"><div><p className="eyebrow">PRIVATE BY DESIGN</p><h2><MessageCircle size={21}/> SkyCall Chat</h2></div><button className="icon-button" onClick={onClose} aria-label="Close chat"><X/></button></header>
+      {notice&&<p className="chat-notice" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Dismiss">×</button></p>}
+      {active?<><div className="chat-subhead"><button className="text-button" onClick={()=>setActive(null)}><ArrowLeft size={16}/> All chats</button><strong>{chatName(active)}</strong><span><ShieldCheck size={14}/> Only participants can read</span></div>
+        <div className="chat-messages" aria-live="polite">{messages.length===0?<p className="chat-empty">A fresh conversation. Say hello!</p>:messages.map(m=><article key={m.id} className={'chat-bubble '+(m.sender_id===uid?'mine':'theirs')}><p>{m.body}</p><time>{new Date(m.created_at).toLocaleString()}</time></article>)}</div>
+        <form className="chat-compose" onSubmit={send}><input value={draft} onChange={e=>setDraft(e.target.value)} maxLength={4000} placeholder="Write a message…" aria-label="Message"/><button className="primary" disabled={!draft.trim()||busy} aria-label="Send message"><Send size={17}/></button></form>
+      </>:<div className="chat-body">
+        <section className="chat-code-card"><div><p className="eyebrow">YOUR PERSONAL ACCOUNT CODE</p><strong>{code||'Preparing your code…'}</strong><p>Share this code to receive a connection request. Your email address is not shared.</p></div><button className="secondary" onClick={copyCode} disabled={!code}><Copy size={15}/> Copy</button></section>
+        <form className="chat-add-form" onSubmit={addByCode}><input value={codeInput} onChange={e=>setCodeInput(e.target.value)} placeholder="Enter a SkyCall account code" aria-label="SkyCall account code"/><button className="primary" disabled={!codeInput.trim()||busy}><Plus size={16}/> Connect</button></form>
+        {requests.length>0&&<section className="chat-section"><h3>Connection requests</h3>{requests.map(r=><div className="chat-person" key={r.id}><span>Someone wants to connect with you</span><div><button className="primary" disabled={busy} onClick={()=>answerRequest(r.id,true)}><Check size={14}/> Accept</button><button className="secondary" disabled={busy} onClick={()=>answerRequest(r.id,false)}>Decline</button></div></div>)}</section>}
+        <section className="chat-section"><div className="chat-section-head"><h3>Your connections</h3><button className="secondary" disabled={!connections.length} onClick={()=>setGroupOpen(true)}><Users size={15}/> New group</button></div>
+          {connections.length===0?<p className="chat-empty">No connections yet. Exchange SkyCall codes to get started.</p>:connections.map(c=><div className="chat-person" key={c.id}><span>{personLabel(c.other)}</span><button className="primary" disabled={busy} onClick={()=>openDirect(c.other)}><MessageCircle size={15}/> Message</button></div>)}
+        </section>
+        <section className="chat-section"><h3>Your conversations</h3>{sorted.length===0?<p className="chat-empty">Your private and group chats will appear here.</p>:sorted.map(c=><button className="chat-list-item" key={c.id} onClick={()=>setActive(c)}><span className="chat-avatar">{c.kind==='group'?<Users size={17}/>:<MessageCircle size={17}/>}</span><span><strong>{chatName(c)}</strong><small>{c.kind==='group'?(c.memberIds.length+' members'):'Private conversation'}</small></span><span className="chat-chevron">›</span></button>)}</section>
+      </div>}
+      {groupOpen&&<div className="chat-group-backdrop"><form className="chat-group-dialog" onSubmit={makeGroup}><div className="chat-section-head"><h3>Create a group chat</h3><button type="button" className="icon-button" onClick={()=>setGroupOpen(false)} aria-label="Close"><X size={18}/></button></div><label>Group name<input value={groupTitle} onChange={e=>setGroupTitle(e.target.value)} maxLength={60} placeholder="Our little group"/></label><p className="chat-group-help">Choose up to 9 accepted connections. Only selected members can read the group.</p>{connections.map(c=><label className="chat-check" key={c.id}><input type="checkbox" checked={selected.includes(c.other)} onChange={e=>setSelected(old=>e.target.checked?[...old,c.other]:old.filter(x=>x!==c.other))}/>{personLabel(c.other)}</label>)}<button className="primary" disabled={!selected.length||busy}>Create group</button></form></div>}
+    </section>
+  </div>;
+}
