@@ -8,6 +8,8 @@ A responsive, installable web app (PWA) for a private shared wishlist. Designed 
 3. Open `supabase_setup.sql` from this folder, copy all its contents into the SQL editor and click **Run**.
 4. In **Authentication → URL Configuration**, set the Site URL to the deployed app URL and add it to Redirect URLs.
 
+If you already ran an older setup script, run the updated `supabase_setup.sql` again to add the new product fields and grants. The migration uses `IF NOT EXISTS` and preserves saved items.
+
 The SQL creates the required tables if they do not already exist, enables row-level security, adds the app policies, and creates invite-code functions. It does not migrate or repair a differently structured table. Review any pre-existing policies/tables before running this in a project with important data. It does not delete existing rows.
 
 ## 2. Add Supabase connection settings
@@ -29,6 +31,7 @@ Open the local URL shown by Vite.
 - Choose India (INR), Australia (AUD), or South Africa (ZAR) from the country selector. The selection is saved on that device and sets the default country and currency for new wishlist items; each saved item's prices remain in its recorded currency.
 - Add a product name and optionally an image URL, a minimum/maximum budget, and a sale percentage target. Product cards offer search links to established retailers in the chosen country (India: Amazon/Flipkart; Australia: Amazon/eBay/JB Hi-Fi; South Africa: Takealot/Makro).
 - Retailer searches open their own sites; SkyCall does not automatically fetch listings, monitor prices, or send sale/push alerts in this free version.
+- A short first-sign-in guide explains the app, followed by a one-time cozy welcome note. Reopen the guide anytime with **Guide** in the top bar.
 - Tap **Invite her** to create and share an invite code (valid for 30 days).
 - Your girlfriend creates her own account and enters that code under **Already have an invite?**
 - Both accounts can add, edit, mark purchased, and remove items.

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Heart, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle } from 'lucide-react';
+import { Heart, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 const blank = { name:'', description:'', price:'', min_price:'', max_price:'', sale_percentage:20, currency_code:'INR', country_code:'IN', product_url:'', image_url:'', category:'Wishlist', store_location:'', status:'wanted' };
@@ -19,6 +19,12 @@ const retailerNames = {
   AU: ['Amazon Australia','eBay Australia','JB Hi-Fi'],
   ZA: ['Takealot','Makro'],
 };
+const guideSteps = [
+  { title:'Welcome to SkyCall', text:'A cozy little space for the things you love, the things you need, and thoughtful finds to share.', icon:Heart },
+  { title:'Add a lovely find', text:'Save a product by name or image, then add a photo, description, price, or shopping link.', icon:Plus },
+  { title:'Set your budget', text:'Choose a country, currency, price range, and sale target. Search trusted local retailers right from each item.', icon:Search },
+  { title:'Share the wishlist', text:'Invite someone with a code, then update items together and mark them as bought. Sale targets are saved, but automatic sale alerts are not enabled.', icon:Users },
+];
 function retailerLinks(country, productName) {
   const query=encodeURIComponent(productName);
   const hrefs={
@@ -48,6 +54,10 @@ export default function App() {
   const [invite,setInvite] = useState('');
   const [inviteBusy,setInviteBusy] = useState(false);
   const [country,setCountry] = useState(() => localStorage.getItem('skycall-country') || 'IN');
+  const [guideOpen,setGuideOpen] = useState(false);
+  const [guideStep,setGuideStep] = useState(0);
+  const [firstGuide,setFirstGuide] = useState(false);
+  const [cozyIntroOpen,setCozyIntroOpen] = useState(false);
 
   function changeCountry(event) {
     const selected = event.target.value;
@@ -63,6 +73,31 @@ export default function App() {
   }, []);
 
   useEffect(() => { if (session) loadWishlist(); else { setWishlist(null); setProducts([]); } }, [session]);
+
+  useEffect(() => {
+    if (!session) { setGuideOpen(false); setCozyIntroOpen(false); return; }
+    const seen=localStorage.getItem(`skycall-guide-${session.user.id}`);
+    if (!seen) { setGuideStep(0); setFirstGuide(true); setGuideOpen(true); }
+  }, [session]);
+
+  function closeGuide() {
+    setGuideOpen(false);
+    if (session) localStorage.setItem(`skycall-guide-${session.user.id}`,'seen');
+    setFirstGuide(false);
+  }
+
+  function completeGuide() {
+    closeGuide();
+    if (firstGuide && session) {
+      const welcomeKey=`skycall-welcome-${session.user.id}`;
+      if (!localStorage.getItem(welcomeKey)) {
+        setCozyIntroOpen(true);
+        localStorage.setItem(welcomeKey,'shown');
+      }
+    }
+  }
+
+  function showGuide() { setFirstGuide(false); setGuideStep(0); setGuideOpen(true); }
 
   async function loadWishlist() {
     setLoading(true); setNotice('');
@@ -167,16 +202,18 @@ export default function App() {
   if (!session) return <main className="auth-shell"><div className="auth-card"><Brand/><p className="eyebrow">A SHARED LITTLE SPACE</p><h1>{mode==='signin'?'Welcome back':'Make it yours'}</h1><p className="muted">A little place for all I want.</p><form onSubmit={authenticate} className="stack"><label>Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength="6" value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 6 characters"/></label><button className="primary" disabled={authBusy}>{authBusy?<LoaderCircle className="spin"/>:null}{mode==='signin'?'Sign in':'Create account'}</button></form><p className="switch">{mode==='signin'?'New to SkyCall?':'Already have an account?'} <button className="text-button" onClick={()=>{setMode(mode==='signin'?'signup':'signin');setNotice('');}}>{mode==='signin'?'Create an account':'Sign in'}</button></p>{notice&&<p className="notice">{notice}</p>}<p className="fine">Private by design · Made to be shared</p></div></main>;
 
   return <div className="app-shell">
-    <header className="topbar"><Brand/><div className="top-actions"><label className="country-picker"><span className="sr-only">Your country and currency</span><select aria-label="Your country and currency" value={country} onChange={changeCountry}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><span className="user-email">{session.user.email}</span><button className="icon-button" title="Sign out" onClick={()=>supabase.auth.signOut()}><LogOut size={18}/></button></div></header>
+    <header className="topbar"><Brand/><div className="top-actions"><button className="guide-button" onClick={showGuide} aria-label="Show SkyCall guide"><CircleHelp size={17}/><span>Guide</span></button><label className="country-picker"><span className="sr-only">Your country and currency</span><select aria-label="Your country and currency" value={country} onChange={changeCountry}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><span className="user-email">{session.user.email}</span><button className="icon-button" title="Sign out" onClick={()=>supabase.auth.signOut()}><LogOut size={18}/></button></div></header>
     <main className="main-content">
       <section className="welcome"><div><p className="eyebrow">YOUR SHARED SPACE</p><h1>{wishlist?.name||'Our Wishlist'}<Heart className="heading-heart" size={25}/></h1><p className="muted">A little place for all I want.</p></div><button className="invite-button" onClick={makeInvite} disabled={inviteBusy}><Users size={17}/> {inviteBusy?'Creating…':'Invite her'}</button></section>
       {notice&&<div className="notice banner">{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
       <section className="toolbar"><div className="searchbox"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find something lovely…"/></div><button className="primary add-button" onClick={openNew}><Plus size={18}/> Add a product</button></section>
       <div className="filters">{[['all','Everything'],['wanted','Still wanted'],['purchased','Found & bought']].map(([v,label])=><button key={v} className={filter===v?'filter active':'filter'} onClick={()=>setFilter(v)}>{label}</button>)}</div>
       {visible.length===0?<div className="empty"><div className="empty-icon"><ShoppingBag size={25}/></div><h2>{products.length?'Nothing found':'A little room for lovely things'}</h2><p>{products.length?'Try another search or filter.':'Add the first thing to your shared wishlist.'}</p><button className="primary" onClick={openNew}><Plus size={17}/> Add a product</button></div>:<div className="product-grid">{visible.map(p=><ProductCard key={p.id} product={p} onEdit={()=>openEdit(p)} onToggle={()=>toggleBought(p)} onDelete={()=>deleteProduct(p.id)}/>)}</div>}
+      {cozyIntroOpen&&<section className="cozy-intro"><span className="cozy-intro-icon"><Heart size={22}/></span><div><p className="eyebrow">A LITTLE NOTE</p><h2>Keep the lovely things close.</h2><p className="muted">A good idea can start small. Save it here, add the details when you’re ready, and enjoy making a little wish list together.</p></div><Heart className="cozy-decoration" size={42}/><button className="icon-button cozy-dismiss" onClick={()=>setCozyIntroOpen(false)} aria-label="Dismiss welcome note"><X size={17}/></button></section>}
       <section className="join-panel"><div><p className="eyebrow">ALREADY HAVE AN INVITE?</p><h3>Join your shared wishlist</h3><p className="muted">Enter the code shared with you to see the same list.</p></div><form onSubmit={joinShared}><input value={invite} onChange={e=>setInvite(e.target.value)} placeholder="Invite code" required/><button className="secondary" disabled={inviteBusy}>{inviteBusy?'Joining…':'Join wishlist'}</button></form></section>
       <footer>SkyCall <span>·</span> A little place for all I want.</footer>
     </main>
+    {guideOpen&&<GuideModal step={guideStep} setStep={setGuideStep} onClose={closeGuide} onComplete={completeGuide}/>}
     {showForm&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowForm(false)}}><section className="modal"><div className="modal-head"><div><p className="eyebrow">{editing?'MAKE A CHANGE':'SAVE SOMETHING LOVELY'}</p><h2>{editing?'Edit product':'Add to the wishlist'}</h2></div><button className="icon-button" onClick={()=>setShowForm(false)}><X/></button></div><form onSubmit={saveProduct} className="form-grid"><label className="full">Product name *<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="What caught your eye?"/></label><label className="full">Description<textarea value={form.description||''} onChange={e=>setForm({...form,description:e.target.value})} placeholder="A few details…"/></label><label>Country & currency<select value={form.country_code} onChange={e=>{const selected=e.target.value;setForm({...form,country_code:selected,currency_code:countries[selected].currency});setCountry(selected);localStorage.setItem('skycall-country',selected);}}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><label>Current price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.price??''} onChange={e=>setForm({...form,price:e.target.value})} placeholder="Optional"/></label><label>Minimum price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.min_price??''} onChange={e=>setForm({...form,min_price:e.target.value})} placeholder="Optional"/></label><label>Maximum price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.max_price??''} onChange={e=>setForm({...form,max_price:e.target.value})} placeholder="Optional"/></label><label>Sale target (%)<input type="number" min="1" max="100" step="1" value={form.sale_percentage??20} onChange={e=>setForm({...form,sale_percentage:e.target.value})} required/></label><p className="form-hint full">Saved with this item. Automatic price monitoring and push alerts aren’t available in the free version.</p><label>Category<input value={form.category||''} onChange={e=>setForm({...form,category:e.target.value})} placeholder="Fashion, home…"/></label><label className="full">Product image URL<input type="url" value={form.image_url||''} onChange={e=>setForm({...form,image_url:e.target.value})} placeholder="https://…"/></label><label className="full">Shopping link<input type="url" value={form.product_url||''} onChange={e=>setForm({...form,product_url:e.target.value})} placeholder="https://…"/></label><label className="full">Store / location<input value={form.store_location||''} onChange={e=>setForm({...form,store_location:e.target.value})} placeholder={`Store name or city in ${countries[form.country_code].name}`}/></label><label>Status<select value={form.status||'wanted'} onChange={e=>setForm({...form,status:e.target.value})}><option value="wanted">Still wanted</option><option value="purchased">Bought</option></select></label><div className="form-footer full"><button type="button" className="secondary" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary" disabled={saving}>{saving?'Saving…':'Save product'}</button></div></form></section></div>}
   </div>;
 }
@@ -211,6 +248,29 @@ function LoadingScreen() {
     <p>Getting your little place ready</p>
     <span className="splash-dots" aria-hidden="true"><i/><i/><i/></span>
   </main>;
+}
+
+function GuideModal({step,setStep,onClose,onComplete}) {
+  const current=guideSteps[step];
+  const StepIcon=current.icon;
+  const lastStep=step===guideSteps.length-1;
+  return <div className="guide-backdrop">
+    <section className="guide-card" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+      <button className="icon-button guide-close" onClick={onClose} aria-label="Close guide"><X size={18}/></button>
+      <div className="guide-icon"><StepIcon size={25}/></div>
+      <p className="eyebrow">A QUICK LITTLE GUIDE · {step+1} OF {guideSteps.length}</p>
+      <h2 id="guide-title">{current.title}</h2>
+      <p className="guide-copy">{current.text}</p>
+      <div className="guide-progress" aria-hidden="true">{guideSteps.map((item,index)=><span key={item.title} className={index===step?'active':''}/>)}</div>
+      <div className="guide-actions">
+        <button className="text-button guide-skip" onClick={onClose}>Skip</button>
+        <div>
+          {step>0&&<button className="secondary" onClick={()=>setStep(step-1)}>Back</button>}
+          <button className="primary" onClick={()=>lastStep?onComplete():setStep(step+1)}>{lastStep?'Let’s begin':'Next'}</button>
+        </div>
+      </div>
+    </section>
+  </div>;
 }
 
 function Brand(){return <div className="brand"><span className="brand-mark"><Heart size={19} strokeWidth={1.7}/></span><span>skycall</span></div>}
