@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Heart, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp } from 'lucide-react';
+import { Heart, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp, Store } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 const blank = { name:'', description:'', price:'', min_price:'', max_price:'', sale_percentage:20, currency_code:'INR', country_code:'IN', product_url:'', image_url:'', category:'Wishlist', store_location:'', status:'wanted' };
@@ -46,11 +46,13 @@ export default function App() {
   const [wishlist,setWishlist] = useState(null);
   const [products,setProducts] = useState([]);
   const [query,setQuery] = useState('');
+  const [shopQuery,setShopQuery] = useState('');
   const [filter,setFilter] = useState('all');
   const [showForm,setShowForm] = useState(false);
   const [editing,setEditing] = useState(null);
   const [form,setForm] = useState(blank);
   const [saving,setSaving] = useState(false);
+  const [quickAdding,setQuickAdding] = useState('');
   const [invite,setInvite] = useState('');
   const [inviteBusy,setInviteBusy] = useState(false);
   const [country,setCountry] = useState(() => localStorage.getItem('skycall-country') || 'IN');
@@ -143,6 +145,36 @@ export default function App() {
   }
 
   function openNew() { setEditing(null); setForm({...blank,currency_code:countries[country].currency,country_code:country}); setShowForm(true); }
+  async function quickAddFromShop(storeName) {
+    const name=shopQuery.trim();
+    if (!name || !wishlist || quickAdding) return;
+    setQuickAdding(storeName);
+    setNotice('');
+    try {
+      const {data,error}=await supabase.from('products').insert({
+        ...blank,
+        name,
+        store_location:storeName,
+        price:null,
+        min_price:null,
+        max_price:null,
+        currency_code:countries[country].currency,
+        country_code:country,
+        wishlist_id:wishlist.id,
+        created_by:session.user.id,
+      }).select().single();
+      if (error) setNotice(error.message);
+      else {
+        setProducts(old=>[data,...old]);
+        setShopQuery('');
+        setNotice(`Added “${name}” to your wishlist. You can add a photo or budget by editing it.`);
+      }
+    } catch (error) {
+      setNotice(error instanceof Error?error.message:'Could not add this item to your wishlist.');
+    } finally {
+      setQuickAdding('');
+    }
+  }
   function openEdit(p) {
     const savedCountry=p.country_code || Object.entries(countries).find(([,item])=>item.currency===p.currency_code)?.[0] || 'IN';
     setEditing(p);
@@ -206,6 +238,21 @@ export default function App() {
     <main className="main-content">
       <section className="welcome"><div><p className="eyebrow">YOUR SHARED SPACE</p><h1>{wishlist?.name||'Our Wishlist'}<Heart className="heading-heart" size={25}/></h1><p className="muted">A little place for all I want.</p></div><button className="invite-button" onClick={makeInvite} disabled={inviteBusy}><Users size={17}/> {inviteBusy?'Creating…':'Invite her'}</button></section>
       {notice&&<div className="notice banner">{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
+      <section className="shop-finder" aria-labelledby="shop-finder-title">
+        <div className="shop-finder-heading">
+          <div><p className="eyebrow">A LITTLE SOMETHING YOU LOVE?</p><h2 id="shop-finder-title">Find it at a supported shop</h2><p className="shop-finder-copy">Search a trusted retailer, then save your find straight to the wishlist.</p></div>
+          <span className="shop-country-chip">{countries[country].name} · {countries[country].currency}</span>
+        </div>
+        <label className="shop-search"><Search size={18}/><span className="sr-only">Product to search for at supported shops</span><input type="search" value={shopQuery} onChange={e=>setShopQuery(e.target.value)} placeholder="What are you looking for?"/>{shopQuery&&<button type="button" className="shop-clear" onClick={()=>setShopQuery('')} aria-label="Clear product search"><X size={16}/></button>}</label>
+        <div className="shop-grid">{retailerLinks(country,shopQuery.trim()).map(({name,href})=><article className="shop-card" key={name}>
+          <div className="shop-card-title"><span className="shop-mark"><Store size={18}/></span><div><h3>{name}</h3><p>Search this shop</p></div></div>
+          <div className="shop-card-actions">
+            {shopQuery.trim()?<a className="shop-search-action" href={href} target="_blank" rel="noreferrer">Search <ExternalLink size={14}/></a>:<button className="shop-search-action" disabled>Search <ExternalLink size={14}/></button>}
+            <button className="shop-add-action" disabled={!shopQuery.trim()||!wishlist||Boolean(quickAdding)} onClick={()=>quickAddFromShop(name)} aria-label={`Add ${shopQuery.trim()} from ${name} to wishlist`}>{quickAdding===name?<><LoaderCircle className="spin" size={14}/> Adding…</>:<><Plus size={15}/> Add to wishlist</>}</button>
+          </div>
+        </article>)}</div>
+        <p className="shop-finder-note">Search opens the shop in a new tab. Add to wishlist saves the name and shop; add a photo or budget by editing the item.</p>
+      </section>
       <section className="toolbar"><div className="searchbox"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find something lovely…"/></div><button className="primary add-button" onClick={openNew}><Plus size={18}/> Add a product</button></section>
       <div className="filters">{[['all','Everything'],['wanted','Still wanted'],['purchased','Found & bought']].map(([v,label])=><button key={v} className={filter===v?'filter active':'filter'} onClick={()=>setFilter(v)}>{label}</button>)}</div>
       {visible.length===0?<div className="empty"><div className="empty-icon"><ShoppingBag size={25}/></div><h2>{products.length?'Nothing found':'A little room for lovely things'}</h2><p>{products.length?'Try another search or filter.':'Add the first thing to your shared wishlist.'}</p><button className="primary" onClick={openNew}><Plus size={17}/> Add a product</button></div>:<div className="product-grid">{visible.map(p=><ProductCard key={p.id} product={p} onEdit={()=>openEdit(p)} onToggle={()=>toggleBought(p)} onDelete={()=>deleteProduct(p.id)}/>)}</div>}
