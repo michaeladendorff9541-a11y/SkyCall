@@ -35,8 +35,17 @@ export default function App() {
 
   async function loadWishlist() {
     setLoading(true); setNotice('');
-    const {data: memberships,error} = await supabase.from('wishlist_members').select('wishlist_id, wishlists(id,name)').eq('user_id',session.user.id).order('created_at',{ascending:false}).limit(1);
-    if (error) { setNotice('Database setup is not finished yet. Run the SQL setup file included with SkyCall.'); setLoading(false); return; }
+    const {data: memberships,error} = await supabase
+      .from('wishlist_members')
+      .select('wishlist_id')
+      .eq('user_id',session.user.id)
+      .order('created_at',{ascending:false})
+      .limit(1);
+    if (error) {
+      setNotice(`SkyCall database error: ${error.message}`);
+      setLoading(false);
+      return;
+    }
     if (!memberships?.length) {
       const {data:w,error:werr} = await supabase.from('wishlists').insert({name:'Our Wishlist',created_by:session.user.id}).select().single();
       if (werr) { setNotice(werr.message); setLoading(false); return; }
@@ -44,7 +53,10 @@ export default function App() {
       if (merr) { setNotice(merr.message); setLoading(false); return; }
       setWishlist(w);
     } else {
-      const row=memberships[0]; setWishlist(row.wishlists || {id:row.wishlist_id,name:'Our Wishlist'});
+      const membership=memberships[0];
+      const {data:w,error:werr}=await supabase.from('wishlists').select('id,name').eq('id',membership.wishlist_id).single();
+      if (werr) setNotice(werr.message);
+      setWishlist(w || {id:membership.wishlist_id,name:'Our Wishlist'});
     }
     const wid = memberships?.[0]?.wishlist_id || (await supabase.from('wishlist_members').select('wishlist_id').eq('user_id',session.user.id).limit(1).single()).data?.wishlist_id;
     if (wid) {
