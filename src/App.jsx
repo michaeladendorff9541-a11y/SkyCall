@@ -72,10 +72,24 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!isSupabaseConfigured) { setLoading(false); return; }
-    supabase.auth.getSession().then(({data}) => { setSession(data.session); setLoading(false); });
-    const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,s) => { setSession(s); });
-    return () => subscription.unsubscribe();
+    let active = true;
+    if (!isSupabaseConfigured) { setLoading(false); return () => { active = false; }; }
+    supabase.auth.getSession()
+      .then(({data,error}) => {
+        if (!active) return;
+        if (error) setNotice(error.message);
+        setSession(data?.session ?? null);
+        setLoading(false);
+      })
+      .catch(error => {
+        if (!active) return;
+        setNotice(error instanceof Error ? error.message : 'Could not restore your sign-in session. Please try again.');
+        setLoading(false);
+      });
+    const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,s) => {
+      if (active) setSession(s);
+    });
+    return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => { if (session) loadWishlist(); else { setWishlist(null); setProducts([]); } }, [session]);
@@ -106,46 +120,75 @@ export default function App() {
   function showGuide() { setFirstGuide(false); setGuideStep(0); setGuideOpen(true); }
 
   async function loadWishlist() {
-    setLoading(true); setNotice('');
-    const {data: memberships,error} = await supabase
-      .from('wishlist_members')
-      .select('wishlist_id')
-      .eq('user_id',session.user.id)
-      .order('created_at',{ascending:false})
-      .limit(1);
-    if (error) {
-      setNotice(`SkyCall database error: ${error.message}`);
+    if (!session?.user?.id || !supabase) return;
+    setLoading(true);
+    setNotice('');
+    try {
+      const {data:memberships,error} = await supabase
+        .from('wishlist_members')
+        .select('wishlist_id')
+        .eq('user_id',session.user.id)
+        .order('created_at',{ascending:false})
+        .limit(1);
+      if (error) throw error;
+
+      let activeWishlist;
+      if (!memberships?.length) {
+        const {data:w,error:werr} = await supabase
+          .from('wishlists')
+          .insert({name:'Our Wishlist',created_by:session.user.id})
+          .select('id,name')
+          .single();
+        if (werr) throw werr;
+        const {error:merr} = await supabase
+          .from('wishlist_members')
+          .insert({wishlist_id:w.id,user_id:session.user.id,role:'owner'});
+        if (merr) throw merr;
+        activeWishlist = w;
+      } else {
+        const wishlistId = memberships[0].wishlist_id;
+        const {data:w,error:werr} = await supabase
+          .from('wishlists')
+          .select('id,name')
+          .eq('id',wishlistId)
+          .single();
+        if (werr) throw werr;
+        activeWishlist = w;
+      }
+
+      setWishlist(activeWishlist);
+      const {data:items,error:productsError} = await supabase
+        .from('products')
+        .select('*')
+        .eq('wishlist_id',activeWishlist.id)
+        .order('created_at',{ascending:false});
+      if (productsError) throw productsError;
+      setProducts(items || []);
+    } catch (error) {
+      setNotice(`SkyCall could not load your wishlist: ${error instanceof Error ? error.message : 'Please try again.'}`);
+      setWishlist(null);
+      setProducts([]);
+    } finally {
       setLoading(false);
-      return;
     }
-    if (!memberships?.length) {
-      const {data:w,error:werr} = await supabase.from('wishlists').insert({name:'Our Wishlist',created_by:session.user.id}).select().single();
-      if (werr) { setNotice(werr.message); setLoading(false); return; }
-      const {error:merr} = await supabase.from('wishlist_members').insert({wishlist_id:w.id,user_id:session.user.id,role:'owner'});
-      if (merr) { setNotice(merr.message); setLoading(false); return; }
-      setWishlist(w);
-    } else {
-      const membership=memberships[0];
-      const {data:w,error:werr}=await supabase.from('wishlists').select('id,name').eq('id',membership.wishlist_id).single();
-      if (werr) setNotice(werr.message);
-      setWishlist(w || {id:membership.wishlist_id,name:'Our Wishlist'});
-    }
-    const wid = memberships?.[0]?.wishlist_id || (await supabase.from('wishlist_members').select('wishlist_id').eq('user_id',session.user.id).limit(1).single()).data?.wishlist_id;
-    if (wid) {
-      const {data,error:pErr}=await supabase.from('products').select('*').eq('wishlist_id',wid).order('created_at',{ascending:false});
-      if (pErr) setNotice(pErr.message); else setProducts(data||[]);
-    }
-    setLoading(false);
   }
 
   async function authenticate(e) {
-    e.preventDefault(); setAuthBusy(true); setNotice('');
-    const result = mode==='signup'
-      ? await supabase.auth.signUp({email,password,options:{emailRedirectTo:`${window.location.origin}${import.meta.env.BASE_URL}`}})
-      : await supabase.auth.signInWithPassword({email,password});
-    if (result.error) setNotice(result.error.message);
-    else if (mode==='signup' && !result.data.session) setNotice('Check your email to confirm your account, then sign in.');
-    setAuthBusy(false);
+    e.preventDefault();
+    if (!supabase || authBusy) return;
+    setAuthBusy(true);
+    setNotice('');
+    try {
+      const result = mode==='signup'
+        ? await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:`${window.location.origin}${import.meta.env.BASE_URL}`}})
+        : await supabase.auth.signInWithPassword({email:email.trim(),password});
+      if (result.error) setNotice(result.error.message);
+      else if (mode==='signup' && !result.data.session) setNotice('Check your email to confirm your account, then sign in.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Sign-in failed. Check your connection and try again.');
+    } finally {
+      setAuthBusy(false);
+    }
   }
 
   function openNew() { setEditing(null); setForm({...blank,currency_code:countries[country].currency,country_code:country}); setShowForm(true); }
