@@ -44,21 +44,9 @@ export default function Chat({session,onClose}) {
 
   useEffect(()=>{refresh().catch(e=>setNotice(e.message||'Could not load private chat.'));},[refresh]);
 
-  useEffect(()=>{
-    if(!active?.id){setMessages([]);return;}
-    let alive=true;
-    const load=async()=>{
-      const {data,error}=await supabase.from('skycall_chat_messages').select('id,conversation_id,sender_id,body,created_at').eq('conversation_id',active.id).order('created_at',{ascending:true}).limit(200);
-      if(error)throw error;
-      if(alive)setMessages(data||[]);
-    };
-    load().catch(e=>setNotice(e.message||'Could not load messages.'));
-    const channel=supabase.channel('skycall-chat-'+active.id)
-      .on('postgres_changes',{event:'INSERT',schema:'public',table:'skycall_chat_messages',filter:'conversation_id=eq.'+active.id},payload=>{
-        if(alive)setMessages(old=>old.some(m=>m.id===payload.new.id)?old:[...old,payload.new]);
-      }).subscribe();
-    return()=>{alive=false;supabase.removeChannel(channel);};
-  },[active?.id]);
+  // Plaintext chat is deliberately disabled until a reviewed E2EE protocol is integrated.
+  // Do not fetch message bodies or subscribe to plaintext message events here.
+  useEffect(()=>{setMessages([]);},[active?.id]);
 
   const personLabel=id=>profiles[id]||('SkyCall member '+String(id||'').slice(0,5).toUpperCase());
   const chatName=c=>c.kind==='group'?(c.title||'Group chat'):personLabel((c.memberIds||[]).find(id=>id!==uid));
@@ -131,8 +119,8 @@ export default function Chat({session,onClose}) {
       <header className="chat-header"><div><p className="eyebrow">PRIVATE BY DESIGN</p><h2><MessageCircle size={21}/> SkyCall Chat</h2></div><button className="icon-button" onClick={onClose} aria-label="Close chat"><X/></button></header>
       {notice&&<p className="chat-notice" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Dismiss">×</button></p>}
       {active?<><div className="chat-subhead"><button className="text-button" onClick={()=>setActive(null)}><ArrowLeft size={16}/> All chats</button><strong>{chatName(active)}</strong><span><ShieldCheck size={14}/> Only participants can read</span></div>
-        <div className="chat-messages" aria-live="polite">{messages.length===0?<p className="chat-empty">A fresh conversation. Say hello!</p>:messages.map(m=><article key={m.id} className={'chat-bubble '+(m.sender_id===uid?'mine':'theirs')}><p>{m.body}</p><time>{new Date(m.created_at).toLocaleString()}</time></article>)}</div>
-        <form className="chat-compose" onSubmit={send}><input value={draft} onChange={e=>setDraft(e.target.value)} maxLength={4000} placeholder="Write a message…" aria-label="Message"/><button className="primary" disabled={!draft.trim()||busy} aria-label="Send message"><Send size={17}/></button></form>
+        <div className="chat-messages" aria-live="polite"><div className="chat-encryption-hold"><ShieldCheck size={28}/><strong>Encrypted messaging is being prepared</strong><p>Sending and displaying messages is temporarily disabled. SkyCall will only enable chat after end-to-end encryption and key verification have been implemented and tested.</p><small>Existing message records are not displayed here.</small></div></div>
+        <form className="chat-compose" onSubmit={e=>e.preventDefault()}><input value="" disabled placeholder="Messaging temporarily unavailable" aria-label="Messaging temporarily unavailable"/><button className="primary" disabled aria-label="Messaging unavailable"><ShieldCheck size={17}/></button></form>
       </>:<div className="chat-body">
         <section className="chat-code-card"><div><p className="eyebrow">YOUR PERSONAL ACCOUNT CODE</p><strong>{code||'Preparing your code…'}</strong><p>Share this code to receive a connection request. Your email address is not shared.</p></div><button className="secondary" onClick={copyCode} disabled={!code}><Copy size={15}/> Copy</button></section>
         <form className="chat-add-form" onSubmit={addByCode}><input value={codeInput} onChange={e=>setCodeInput(e.target.value)} placeholder="Enter a SkyCall account code" aria-label="SkyCall account code"/><button className="primary" disabled={!codeInput.trim()||busy}><Plus size={16}/> Connect</button></form>
