@@ -18,6 +18,10 @@ create table if not exists public.wishlist_members (
   unique (wishlist_id,user_id)
 );
 
+-- Bring an existing membership table up to date without removing memberships.
+alter table public.wishlist_members
+  add column if not exists created_at timestamptz not null default now();
+
 create table if not exists public.products (
   id uuid primary key default gen_random_uuid(),
   wishlist_id uuid not null references public.wishlists(id) on delete cascade,
