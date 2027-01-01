@@ -48,12 +48,16 @@ jobs:
       - name: Verify APK exists and inspect package
         run: |
           test -s android/app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -E "package: name='app.skycall.mobile'|application-label:'SkyCall Test'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/skycall-debug-badging.txt"
+          grep -Fq "package: name='app.skycall.mobile'" "$RUNNER_TEMP/skycall-debug-badging.txt"
+          grep -Fq "application-label:'SkyCall Test'" "$RUNNER_TEMP/skycall-debug-badging.txt"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
       - name: Verify unsigned release variant identity
         run: |
           test -s android/app/build/outputs/apk/release/app-release-unsigned.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/release/app-release-unsigned.apk | grep -E "package: name='app.skycall.mobile'|application-label:'SkyCall'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/release/app-release-unsigned.apk > "$RUNNER_TEMP/skycall-release-badging.txt"
+          grep -Fq "package: name='app.skycall.mobile'" "$RUNNER_TEMP/skycall-release-badging.txt"
+          grep -Fq "application-label:'SkyCall'" "$RUNNER_TEMP/skycall-release-badging.txt"
 
       - name: Generate SHA-256 checksum and dependency inventory
         run: |
