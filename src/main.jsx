@@ -1,4 +1,5 @@
 import React from 'react';
+import { Capacitor } from '@capacitor/core';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import './styles.css';
@@ -8,7 +9,7 @@ import './device-layout.css';
 // authentication, routing, or shared app data.
 function syncInstalledMode() {
   const standaloneQuery = window.matchMedia('(display-mode: standalone)');
-  const isInstalled = standaloneQuery.matches || window.navigator.standalone === true;
+  const isInstalled = Capacitor.isNativePlatform() || standaloneQuery.matches || window.navigator.standalone === true;
   document.documentElement.classList.toggle('is-installed-app', isInstalled);
   document.documentElement.dataset.appMode = isInstalled ? 'installed' : 'browser';
 }
@@ -61,24 +62,26 @@ ReactDOM.createRoot(document.getElementById('root')).render(
 document.documentElement.dataset.skycallBooted = 'true';
 
 let deferredInstallPrompt = null;
-window.addEventListener('beforeinstallprompt', event => {
-  event.preventDefault();
-  deferredInstallPrompt = event;
-  window.dispatchEvent(new Event('skycall-install-available'));
-});
-window.addEventListener('appinstalled', () => {
-  deferredInstallPrompt = null;
-});
-window.__skycallInstallApp = async () => {
-  if (!deferredInstallPrompt) return 'unavailable';
-  const promptEvent = deferredInstallPrompt;
-  deferredInstallPrompt = null;
-  await promptEvent.prompt();
-  const choice = await promptEvent.userChoice;
-  return choice?.outcome || 'dismissed';
-};
+if (!Capacitor.isNativePlatform()) {
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    window.dispatchEvent(new Event('skycall-install-available'));
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+  });
+  window.__skycallInstallApp = async () => {
+    if (!deferredInstallPrompt) return 'unavailable';
+    const promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    await promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    return choice?.outcome || 'dismissed';
+  };
+}
 
-if ('serviceWorker' in navigator) {
+if (!Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
   let hadController = Boolean(navigator.serviceWorker.controller);
   let refreshing = false;
 
