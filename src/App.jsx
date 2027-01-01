@@ -4,6 +4,7 @@ import { isSupabaseConfigured, supabase } from './supabase';
 import { retailerLinks } from './retailerLinks';
 const Chat = lazy(() => import('./Chat'));
 import { APP_VERSION } from './version';
+import { normalizeSearchTerm } from './interaction';
 
 function readLocalSetting(key) {
   try { return window.localStorage.getItem(key); } catch { return null; }
@@ -701,10 +702,11 @@ export default function App() {
       if (error?.name !== 'AbortError') setNotice('Sharing is unavailable here. Use Copy invite instead.');
     }
   }
+  const normalizedQuery = normalizeSearchTerm(query);
   const visible=useMemo(()=>products.filter(p=>{
-    const match=(p.name+' '+(p.description||'')+' '+(p.category||'')).toLowerCase().includes(query.toLowerCase());
-    return match && (filter==='all'||p.status===filter);
-  }),[products,query,filter]);
+    const searchableText = normalizeSearchTerm([p.name,p.description,p.category].filter(Boolean).join(' '));
+    return searchableText.includes(normalizedQuery) && (filter==='all'||p.status===filter);
+  }),[products,normalizedQuery,filter]);
 
   useEffect(() => {
     if (!lensPhoto) { setLensPreview(''); return; }
@@ -806,7 +808,7 @@ export default function App() {
         </article>)}</div>
         <p className="shop-finder-note">Use a general term instead of an exact brand or model, such as “headphones” or “desk lamp”. Each shop searches its own listings and may show related matches. Search opens in a new tab. Add to wishlist saves the term and shop; add a photo or budget by editing the item.</p>
       </section>
-      <section className="toolbar"><div className="searchbox"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find something lovely…"/></div><button className="primary add-button" onClick={openNew}><Plus size={18}/> Add a product</button></section>
+      <section className="toolbar"><div className="searchbox"><Search size={17}/><input type="search" aria-label="Search wishlist" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find something lovely…"/>{query&&<button type="button" className="search-clear" onClick={()=>setQuery('')} aria-label="Clear wishlist search"><X size={15}/></button>}</div><button className="primary add-button" onClick={openNew}><Plus size={18}/> Add a product</button></section>
       <div className="filters">{[['all','Everything'],['wanted','Still wanted'],['purchased','Found & bought']].map(([v,label])=><button key={v} className={filter===v?'filter active':'filter'} onClick={()=>setFilter(v)}>{label}</button>)}</div>
       {visible.length===0?<div className="empty"><div className="empty-icon"><ShoppingBag size={25}/></div><h2>{products.length?'Nothing found':'A little room for lovely things'}</h2><p>{products.length?'Try another search or filter.':'Add the first thing to your shared wishlist.'}</p><button className="primary" onClick={openNew}><Plus size={17}/> Add a product</button></div>:<div className="product-grid">{visible.map(p=><ProductCard key={p.id} product={p} onEdit={()=>openEdit(p)} onToggle={()=>toggleBought(p)} onDelete={()=>deleteProduct(p.id)}/>)}</div>}
       {cozyIntroOpen&&<section className="cozy-intro"><span className="cozy-intro-icon"><Heart size={22}/></span><div><p className="eyebrow">A LITTLE NOTE</p><h2>Keep the lovely things close.</h2><p className="muted">A good idea can start small. Save it here, add the details when you’re ready, and enjoy making a little wish list together.</p></div><Heart className="cozy-decoration" size={42}/><button className="icon-button cozy-dismiss" onClick={()=>setCozyIntroOpen(false)} aria-label="Dismiss welcome note"><X size={17}/></button></section>}
