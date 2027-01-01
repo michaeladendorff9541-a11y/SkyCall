@@ -21,8 +21,7 @@ import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
 
 // Test wrapper only: CI artifacts use a temporary debug signing certificate.
 public final class MainActivity extends Activity {
-    private static final Uri SKYCall_URI =
-            Uri.parse("https://skycall.michael-adendorff9541.workers.dev/");
+    private static final Uri SKYCall_URI = Uri.parse(SkyCallConfig.START_URL);
     private static final long BROWSER_BIND_TIMEOUT_MS = 8000L;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
