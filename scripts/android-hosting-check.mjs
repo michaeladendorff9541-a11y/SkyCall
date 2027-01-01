@@ -1,8 +1,16 @@
+import { access, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
 const origin = process.env.SKYCALL_ANDROID_ORIGIN || 'https://skycall.michael-adendorff9541.workers.dev';
 const base = new URL(origin);
+const buildDir = process.env.SKYCALL_BUILD_DIR || 'dist';
 
 if (base.protocol !== 'https:' || base.pathname !== '/' || base.search || base.hash) {
   throw new Error('SKYCALL_ANDROID_ORIGIN must be an HTTPS origin with no path, query, or fragment.');
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
 }
 
 async function get(path) {
@@ -11,70 +19,109 @@ async function get(path) {
   return { response, url };
 }
 
-function assert(condition, message) {
-  if (!condition) throw new Error(message);
+function getAssetPaths(html) {
+  return [...html.matchAll(/(?:src|href)=["']([^"']*\/assets\/[^"']+)["']/gi)]
+    .map(match => match[1])
+    .filter((value, index, all) => all.indexOf(value) === index);
 }
 
 const report = { origin: base.origin, checks: {} };
 
-// The TWA host must serve the SPA from its own origin root.
+// Validate the generated build itself when this workflow has built it.
+{
+  try {
+    await access(join(buildDir, 'index.html'));
+    const html = await readFile(join(buildDir, 'index.html'), 'utf8');
+    assert(/SkyCall/i.test(html), 'Built index.html does not identify SkyCall.');
+    assert(!/src=["'][^"']*\/src\/main\.jsx/i.test(html), 'Built HTML still points to the unbundled React source.');
+    const assets = getAssetPaths(html);
+    assert(assets.some(path => /\.js(?:\?|$)/i.test(path)), 'Built HTML has no JavaScript bundle under /assets/.');
+    assert(assets.some(path => /\.css(?:\?|$)/i.test(path)), 'Built HTML has no CSS bundle under /assets/.');
+    for (const asset of assets) {
+      const pathname = new URL(asset, 'https://build.invalid').pathname;
+      const relative = pathname.slice(pathname.lastIndexOf('/assets/') + 1);
+      const bytes = await readFile(join(buildDir, relative));
+      assert(bytes.length > 0, `Built asset is empty: ${asset}`);
+    }
+    report.checks.localBuildAssets = `pass (${assets.length} assets)`;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    report.checks.localBuildAssets = 'skipped (this workflow does not create a local build)';
+  }
+}
+
+// The TWA host must serve the app and every bundle referenced by its HTML.
 {
   const { response } = await get('/');
   const html = await response.text();
   assert(response.status === 200, `Root returned HTTP ${response.status}`);
   assert((response.headers.get('content-type') || '').includes('text/html'), 'Root did not return HTML.');
   assert(/SkyCall/i.test(html), 'Root HTML does not identify SkyCall.');
-  assert(/(?:src|href)=["'][^"']*assets\//i.test(html), 'Root HTML does not reference built root-relative assets.');
-  report.checks.rootApp = 'pass';
+  assert(!/src=["'][^"']*\/src\/main\.jsx/i.test(html), 'Production HTML points to unbundled React source.');
+  const assets = getAssetPaths(html);
+  assert(assets.some(path => /\.js(?:\?|$)/i.test(path)), 'Production HTML has no JavaScript bundle under /assets/.');
+  assert(assets.some(path => /\.css(?:\?|$)/i.test(path)), 'Production HTML has no CSS bundle under /assets/.');
+  for (const asset of assets) {
+    const { response: assetResponse } = await get(asset);
+    assert(assetResponse.status === 200, `Production asset ${asset} returned HTTP ${assetResponse.status}`);
+    const type = assetResponse.headers.get('content-type') || '';
+    if (/\.js(?:\?|$)/i.test(asset)) assert(/javascript|ecmascript/i.test(type), `JavaScript asset has wrong content type: ${type}`);
+    if (/\.css(?:\?|$)/i.test(asset)) assert(type.includes('text/css'), `CSS asset has wrong content type: ${type}`);
+    const body = await assetResponse.arrayBuffer();
+    assert(body.byteLength > 0, `Production asset is empty: ${asset}`);
+  }
+  report.checks.rootAppAndBundles = `pass (${assets.length} assets fetched)`;
+}
+
+// Confirm the app shell and service worker are reachable for installed PWA updates.
+{
+  const { response } = await get('/sw.js');
+  assert(response.status === 200, `Service worker returned HTTP ${response.status}`);
+  const source = await response.text();
+  assert(source.includes('addEventListener') && source.includes('fetch'), 'Service worker response is not the expected script.');
+  report.checks.serviceWorker = 'pass';
 }
 
 // The web manifest must describe the expected installed-app experience.
-let manifest;
 {
   const { response, url } = await get('/manifest.webmanifest');
   assert(response.status === 200, `Manifest returned HTTP ${response.status}`);
   assert((response.headers.get('content-type') || '').includes('json'), 'Manifest response is not served as JSON.');
-  manifest = await response.json();
+  const manifest = await response.json();
   assert(manifest.name === 'SkyCall', 'Manifest name must be SkyCall.');
   assert(manifest.display === 'standalone', 'Manifest display must be standalone.');
   assert(manifest.orientation === 'portrait', 'Manifest orientation must be portrait.');
   assert(typeof manifest.start_url === 'string' && typeof manifest.scope === 'string', 'Manifest start_url and scope are required.');
   assert(Array.isArray(manifest.icons) && manifest.icons.length > 0, 'Manifest icons are required.');
-  report.checks.webManifest = 'pass';
   const icon = manifest.icons.find(item => String(item.sizes || '').split(/\s+/).includes('512x512')) || manifest.icons[0];
   const iconUrl = new URL(icon.src, url);
   const iconResponse = await fetch(iconUrl, { redirect: 'follow', signal: AbortSignal.timeout(20000) });
   assert(iconResponse.status === 200, `Manifest icon returned HTTP ${iconResponse.status}`);
   const bytes = new Uint8Array(await iconResponse.arrayBuffer());
   assert(bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47, 'Manifest icon is not a valid PNG.');
-  report.checks.launcherIcon = 'pass';
+  report.checks.webManifestAndIcon = 'pass';
 }
 
-// A missing association is expected until a real release key exists.
-// Never treat a placeholder or an empty association as a successful TWA verification.
+// Validate Digital Asset Links without mistaking the SPA fallback for JSON.
 {
   const { response } = await get('/.well-known/assetlinks.json');
   const contentType = response.headers.get('content-type') || '';
   if (response.status === 404 || contentType.includes('text/html')) {
-    report.checks.digitalAssetLinks = response.status === 404
-      ? 'not-published-yet (expected before release signing)'
-      : 'not-published-yet (SPA fallback returned HTML; not a valid association)';
+    report.checks.digitalAssetLinks = 'not-published-yet';
   } else {
-    assert(response.status === 200, `Digital Asset Links returned unexpected HTTP ${response.status}`);
+    assert(response.status === 200, `Digital Asset Links returned HTTP ${response.status}`);
     assert(contentType.includes('json'), 'Digital Asset Links endpoint did not return JSON.');
     const links = await response.json();
-    assert(Array.isArray(links) && links.length > 0, 'Digital Asset Links must be a non-empty JSON array.');
-    const valid = links.some(item =>
+    const valid = Array.isArray(links) && links.some(item =>
       item?.relation?.includes('delegate_permission/common.handle_all_urls') &&
       item?.target?.namespace === 'android_app' &&
-      typeof item?.target?.package_name === 'string' &&
-      item.target.package_name.length > 0 &&
+      item?.target?.package_name === 'app.skycall.mobile' &&
       Array.isArray(item?.target?.sha256_cert_fingerprints) &&
       item.target.sha256_cert_fingerprints.length > 0 &&
       item.target.sha256_cert_fingerprints.every(value => /^[A-F0-9:]{95}$/.test(value))
     );
-    assert(valid, 'Digital Asset Links has no valid Android app association with SHA-256 certificate fingerprint.');
-    report.checks.digitalAssetLinks = 'present-and-well-formed (must still be verified against the release APK)';
+    assert(valid, 'Digital Asset Links has no valid SkyCall Android app association.');
+    report.checks.digitalAssetLinks = 'pass';
   }
 }
 

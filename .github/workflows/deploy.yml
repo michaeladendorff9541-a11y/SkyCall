@@ -29,15 +29,16 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Preflight Android TWA hosting origin
-        run: node scripts/android-hosting-check.mjs
-        env:
-          SKYCALL_ANDROID_ORIGIN: https://skycall.michael-adendorff9541.workers.dev
       - name: Build app
         run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      - name: Verify local build and deployed Android hosting assets
+        run: node scripts/android-hosting-check.mjs
+        env:
+          SKYCALL_ANDROID_ORIGIN: https://skycall.michael-adendorff9541.workers.dev
+          SKYCALL_BUILD_DIR: dist
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload build artifact
