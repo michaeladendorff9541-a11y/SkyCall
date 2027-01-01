@@ -67,8 +67,8 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, []);
   const [email,setEmail] = useState('');
-  const [password,setPassword] = useState('');
-  const [mode,setMode] = useState('signin');
+  const [authCode,setAuthCode] = useState('');
+  const [authEmailSent,setAuthEmailSent] = useState(false);
   const [authBusy,setAuthBusy] = useState(false);
   const [notice,setNotice] = useState('');
   const [wishlist,setWishlist] = useState(null);
@@ -539,19 +539,65 @@ export default function App() {
     } finally { setHeartBusy(''); }
   }
 
-  async function authenticate(e) {
+  async function requestSignInCode(e) {
     e.preventDefault();
     if (!supabase || authBusy) return;
     setAuthBusy(true);
     setNotice('');
     try {
-      const result = mode==='signup'
-        ? await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:`${window.location.origin}${import.meta.env.BASE_URL}`}})
-        : await supabase.auth.signInWithPassword({email:email.trim(),password});
-      if (result.error) setNotice(result.error.message);
-      else if (mode==='signup' && !result.data.session) setNotice('Check your email to confirm your account, then sign in.');
+      const { error } = await supabase.auth.signInWithOtp({
+        email: email.trim(),
+        options: { emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}` }
+      });
+      if (error) setNotice('We could not send a sign-in code. Check the email address and try again.');
+      else {
+        setAuthEmailSent(true);
+        setNotice('A one-time sign-in code has been sent. Check your inbox, including spam or junk.');
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not send a sign-in code. Check your connection and try again.');
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function verifySignInCode(e) {
+    e.preventDefault();
+    if (!supabase || authBusy || !authEmailSent) return;
+    const token = authCode.replace(/\\s/g, '');
+    if (!/^\\d{6}$/.test(token)) {
+      setNotice('Enter the six-digit code from your email.');
+      return;
+    }
+    setAuthBusy(true);
+    setNotice('');
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        email: email.trim(),
+        token,
+        type: 'email'
+      });
+      if (error) setNotice('That code could not be verified. Check it and try again, or request a new code.');
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Sign-in failed. Check your connection and try again.');
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function resendSignInCode() {
+    if (!supabase || authBusy) return;
+    setAuthBusy(true);
+    setNotice('');
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: email.trim(),
+        options: { emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}` }
+      });
+      setNotice(error ? 'Could not resend the code yet. Please wait a moment and try again.' : 'A fresh sign-in code has been sent.');
+      if (!error) setAuthCode('');
+    } catch {
+      setNotice('Could not resend the code. Check your connection and try again.');
     } finally {
       setAuthBusy(false);
     }
@@ -752,7 +798,7 @@ export default function App() {
 
   if (loading || !introLoopComplete) return <LoadingScreen />;
   if (!isSupabaseConfigured) return <Setup />;
-  if (!session) return <main className="auth-shell"><div className="auth-card"><Brand/><p className="eyebrow">A SHARED LITTLE SPACE</p><h1>{mode==='signin'?'Welcome back':'Make it yours'}</h1><p className="muted">A little place for all I want.</p><form onSubmit={authenticate} className="stack"><label>Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength="6" value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 6 characters"/></label><button className="primary" disabled={authBusy}>{authBusy?<LoaderCircle className="spin"/>:null}{mode==='signin'?'Sign in':'Create account'}</button></form><p className="switch">{mode==='signin'?'New to SkyCall?':'Already have an account?'} <button className="text-button" onClick={()=>{setMode(mode==='signin'?'signup':'signin');setNotice('');}}>{mode==='signin'?'Create an account':'Sign in'}</button></p>{notice&&<p className="notice">{notice}</p>}<div className="auth-install-panel"><strong>Use SkyCall like an app</strong>{isInstalled?<p>SkyCall is installed on this device.</p>:installAvailable?<button type="button" className="secondary" onClick={installApp}>Install SkyCall</button>:<p>Android: Chrome menu ⋮ → Install app. iPhone: Safari Share → Add to Home Screen.</p>}</div><p className="fine">Private by design · Made to be shared <span>·</span> A Smitten project <span>·</span> v{APP_VERSION} <span>·</span> <button type="button" className="text-button about-text-link" onClick={()=>setShowAbout(true)}>About SkyCall</button></p></div></main>;
+  if (!session) return <main className="auth-shell"><div className="auth-card"><Brand/><p className="eyebrow">A SHARED LITTLE SPACE</p><h1>{authEmailSent?'Check your email':'Welcome to SkyCall'}</h1><p className="muted">{authEmailSent?'Enter the six-digit code we sent to your email address.':'Sign in or create your account with a one-time email code. No password needed.'}</p>{!authEmailSent?<form onSubmit={requestSignInCode} className="stack"><label>Email address<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><button className="primary" disabled={authBusy}>{authBusy?<LoaderCircle className="spin"/>:null}{authBusy?'Sending code…':'Email me a sign-in code'}</button></form>:<><form onSubmit={verifySignInCode} className="stack"><label>Six-digit code<input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength="6" required value={authCode} onChange={e=>setAuthCode(e.target.value.replace(/\\D/g,'').slice(0,6))} placeholder="123456"/></label><button className="primary" disabled={authBusy||authCode.length!==6}>{authBusy?<LoaderCircle className="spin"/>:null}{authBusy?'Verifying…':'Verify and continue'}</button></form><p className="switch">Didn't receive it? <button type="button" className="text-button" onClick={resendSignInCode} disabled={authBusy}>Send a new code</button></p><p className="switch">Wrong email? <button type="button" className="text-button" onClick={()=>{setAuthEmailSent(false);setAuthCode('');setNotice('');}}>Change email</button></p></>}{notice&&<p className="notice" role="status">{notice}</p>}<div className="auth-install-panel"><strong>Use SkyCall like an app</strong>{isInstalled?<p>SkyCall is installed on this device.</p>:installAvailable?<button type="button" className="secondary" onClick={installApp}>Install SkyCall</button>:<p>Android: Chrome menu ⋮ → Install app. iPhone: Safari Share → Add to Home Screen.</p>}</div><p className="fine">Private by design · Made to be shared <span>·</span> A Smitten project <span>·</span> v{APP_VERSION} <span>·</span> <button type="button" className="text-button about-text-link" onClick={()=>setShowAbout(true)}>About SkyCall</button></p></div></main>;
 
   return <div className="app-shell">
     <header className="topbar"><Brand/><div className="top-actions"><button className="chat-open-button" onClick={()=>setShowChat(true)} aria-label="Open SkyCall Chat"><MessageCircle size={17}/><span>Chat</span></button><button className="guide-button" onClick={showGuide} aria-label="Show SkyCall guide"><CircleHelp size={17}/><span>Guide</span></button><label className="country-picker"><span className="sr-only">Your country and currency</span><select aria-label="Your country and currency" value={country} onChange={changeCountry}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><button className="update-app-button" onClick={()=>setShowAppManager(true)} title="Installation and app updates"><RefreshCw size={15}/><span>App &amp; updates</span>{updateAvailable&&<i className="app-update-dot" aria-label="Update available"/>}</button><button className="profile-trigger" onClick={()=>setProfileOpen(true)} aria-label="Open your profile"><span className="profile-trigger-avatar">{profile.avatar_url?<img src={profile.avatar_url} alt=""/>:<Users size={17}/>}</span><span>{profile.display_name||session.user.email?.split('@')[0]||'Your profile'}</span></button><button className="icon-button" title="Sign out" onClick={signOutUser}><LogOut size={18}/></button></div></header>
