@@ -124,6 +124,24 @@ jobs:
           fi
           echo "Signed package identity verified; versionCode=$VERSION_CODE; existing certificate fingerprint matched."
 
+      - name: Prepare signed release APK checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="capacitor/android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          sha256sum "$APK" > "$APK.sha256"
+
+      - name: Upload certificate-verified Capacitor release APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: skycall-capacitor-android-release-apk
+          path: |
+            capacitor/android/app/build/outputs/apk/release/app-release.apk
+            capacitor/android/app/build/outputs/apk/release/app-release.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Remove temporary signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/skycall-release.p12"
