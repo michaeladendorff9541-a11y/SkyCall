@@ -38,14 +38,19 @@ jobs:
           gradle-version: '8.9'
       - name: Check Android release safety invariants
         run: node scripts/android-release-safety-check.mjs
-      - name: Build debug APK
-        run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
+      - name: Build debug and unsigned release variants
+        run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug assembleRelease
         working-directory: android
       - name: Verify APK exists and inspect package
         run: |
           test -s android/app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -E "package: name='app.skycall.mobile'|application-label:'SkyCall Test'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Verify unsigned release variant identity
+        run: |
+          test -s android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/release/app-release-unsigned.apk | grep -E "package: name='app.skycall.mobile'|application-label:'SkyCall'"
+
       - name: Generate SHA-256 checksum and dependency inventory
         run: |
           cd android/app/build/outputs/apk/debug
