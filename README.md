@@ -26,7 +26,7 @@ npm run dev
 Open the local URL shown by Vite.
 
 ## 4. Use
-- Create an account with email and password.
+- Sign in or create an account using a six-digit, one-time code sent to your email. SkyCall does not ask you to create or remember an account password.
 - The first account automatically gets an `Our Wishlist`.
 - Choose India (INR), Australia (AUD), or South Africa (ZAR) from the country selector. The selection is saved on that device and sets the default country and currency for new wishlist items; each saved item's prices remain in its recorded currency.
 - Use **Find a product and save it** to take or choose a photo and search it with free Google Lens, or search the listed retailers for your country. Google Lens opens in a new tab and receives the photo you choose; retailer searches open their store. **Add to wishlist** quickly saves a typed product name and shop, and you can add a photo or budget later by editing the item.
