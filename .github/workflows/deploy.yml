@@ -31,6 +31,8 @@ jobs:
         run: npm run test:retailers
       - name: Test interactive state helpers
         run: npm run test:interaction
+      - name: Test Discover validation and filtering
+        run: npm run test:discover
       - name: Run Capacitor migration readiness inventory
         run: npm run audit:capacitor
       - name: Validate required Supabase build configuration
