@@ -29,6 +29,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Run security baseline checks
+        run: npm run test:security
       - name: Build app
         run: npm run build
         env:
