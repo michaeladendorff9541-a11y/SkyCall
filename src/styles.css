@@ -1487,3 +1487,9 @@ body {
   .app-manager-row { align-items: flex-start; flex-direction: column; }
   .app-manager-row .primary { width: 100%; }
 }
+
+
+.auth-install-panel { display: grid; gap: 7px; margin: 18px 0 4px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; background: #f4efe7; }
+.auth-install-panel strong { color: var(--ink); font-size: 12px; }
+.auth-install-panel p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
+.auth-install-panel .secondary { justify-self: start; min-height: 40px; }
