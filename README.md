@@ -7,6 +7,7 @@ A responsive, installable web app (PWA) for a private shared wishlist. Designed 
 2. Open **SQL Editor** → **New query**.
 3. Open `supabase_setup.sql` from this folder, copy all its contents into the SQL editor and click **Run**.
 4. In **Authentication → URL Configuration**, set the Site URL to the deployed app URL and add it to Redirect URLs.
+5. In **Authentication → Email Templates → Magic Link**, make sure the email visibly includes the six-digit token using `{{ .Token }}`. You may keep the confirmation link as a fallback. SkyCall's installed-app sign-in screen asks users to enter this code.
 
 If you already ran an older setup script, run the updated `supabase_setup.sql` again to add the new product fields and grants. The migration uses `IF NOT EXISTS` and preserves saved items.
 
@@ -26,7 +27,7 @@ npm run dev
 Open the local URL shown by Vite.
 
 ## 4. Use
-- Create an account with email and password.
+- Sign in or create an account using a six-digit, one-time code sent to your email. SkyCall does not ask you to create or remember an account password.
 - The first account automatically gets an `Our Wishlist`.
 - Choose India (INR), Australia (AUD), or South Africa (ZAR) from the country selector. The selection is saved on that device and sets the default country and currency for new wishlist items; each saved item's prices remain in its recorded currency.
 - Use **Find a product and save it** to take or choose a photo and search it with free Google Lens, or search the listed retailers for your country. Google Lens opens in a new tab and receives the photo you choose; retailer searches open their store. **Add to wishlist** quickly saves a typed product name and shop, and you can add a photo or budget later by editing the item.
