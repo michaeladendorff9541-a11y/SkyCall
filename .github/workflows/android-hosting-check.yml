@@ -1,0 +1,30 @@
+name: Android TWA hosting preflight
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docs/ANDROID_APK_WORKSTREAM.md'
+      - 'scripts/android-hosting-check.mjs'
+      - '.github/workflows/android-hosting-check.yml'
+      - 'public/manifest.webmanifest'
+      - 'wrangler.jsonc'
+
+permissions:
+  contents: read
+
+jobs:
+  hosting-preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check Cloudflare root origin
+        run: node scripts/android-hosting-check.mjs
+        env:
+          SKYCALL_ANDROID_ORIGIN: https://skycall.michael-adendorff9541.workers.dev

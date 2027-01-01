@@ -1,0 +1,69 @@
+name: Build SkyCall Android test APK
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-apk-test.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare Android SDK
+        shell: bash
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Check Android release safety invariants
+        run: node scripts/android-release-safety-check.mjs
+      - name: Build debug and unsigned release variants
+        run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug assembleRelease
+        working-directory: android
+      - name: Verify APK exists and inspect package
+        run: |
+          test -s android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -E "package: name='app.skycall.mobile'|application-label:'SkyCall Test'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Verify unsigned release variant identity
+        run: |
+          test -s android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/release/app-release-unsigned.apk | grep -E "package: name='app.skycall.mobile'|application-label:'SkyCall'"
+
+      - name: Generate SHA-256 checksum and dependency inventory
+        run: |
+          cd android/app/build/outputs/apk/debug
+          sha256sum app-debug.apk > app-debug.apk.sha256
+          cd "$GITHUB_WORKSPACE/android"
+          gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath > "$GITHUB_WORKSPACE/android/app/build/outputs/apk/debug/android-dependencies.txt"
+      - name: Upload test APK and verification files
+        uses: actions/upload-artifact@v4
+        with:
+          name: skycall-android-test-apk
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/debug/app-debug.apk.sha256
+            android/app/build/outputs/apk/debug/android-dependencies.txt
+          if-no-files-found: error
+          retention-days: 14
