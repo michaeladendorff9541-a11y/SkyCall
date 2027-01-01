@@ -98,9 +98,10 @@ export default function Chat({session,onClose}) {
         const message=payload.new;
         if(!message?.is_temporary)return;
         setMessages(current=>current.some(item=>item.id===message.id)?current:[...current,message].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)));
+        if(active?.kind==='direct') refresh().catch(e=>setNotice(e.message||'Could not refresh friendship progress.'));
       }).subscribe();
     return ()=>{alive=false;supabase.removeChannel(channel);};
-  },[active?.id]);
+  },[active?.id,active?.kind,refresh]);
 
   const personLabel=id=>memberProfiles[id]?.display_name||profiles[id]||('SkyCall member '+String(id||'').slice(0,5).toUpperCase());
   const personAvatar=id=>memberProfiles[id]?.avatar_url||'';
@@ -179,8 +180,8 @@ export default function Chat({session,onClose}) {
       setMessages(current=>current.some(item=>item.id===data.id)?current:[...current,data].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)));
       setDraft('');
       // The database trigger awards friendship progress and keepsakes on insert.
-      // Refresh the direct-connection summary so the new level appears immediately.
-      if(active.kind==='direct') await refresh();
+      // Refresh without misreporting a successfully sent message if refresh fails.
+      if(active.kind==='direct') await refresh().catch(refreshError=>setNotice('Message sent, but friendship progress could not refresh: '+(refreshError.message||'Please reopen the chat.')));
     }catch(error){setNotice(error.message||'Message could not be sent.');}
     finally{setBusy(false);}
   };
