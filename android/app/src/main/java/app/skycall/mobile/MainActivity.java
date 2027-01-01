@@ -34,7 +34,7 @@ public final class MainActivity extends Activity {
                 try {
                     new TrustedWebActivityIntentBuilder(Uri.parse(SKYCall_URL))
                             .build(session)
-                            .launchActivity(MainActivity.this);
+                            .launchTrustedWebActivity(MainActivity.this);
                     launched = true;
                     finish();
                 } catch (RuntimeException error) {
