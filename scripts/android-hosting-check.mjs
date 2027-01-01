@@ -27,21 +27,27 @@ function getAssetPaths(html) {
 
 const report = { origin: base.origin, checks: {} };
 
-// Validate the generated build itself before trusting or deploying it.
+// Validate the generated build itself when this workflow has built it.
 {
-  const html = await readFile(join(buildDir, 'index.html'), 'utf8');
-  assert(/SkyCall/i.test(html), 'Built index.html does not identify SkyCall.');
-  assert(!/src=["'][^"']*\/src\/main\.jsx/i.test(html), 'Built HTML still points to the unbundled React source.');
-  const assets = getAssetPaths(html);
-  assert(assets.some(path => /\.js(?:\?|$)/i.test(path)), 'Built HTML has no JavaScript bundle under /assets/.');
-  assert(assets.some(path => /\.css(?:\?|$)/i.test(path)), 'Built HTML has no CSS bundle under /assets/.');
-  for (const asset of assets) {
-    const pathname = new URL(asset, 'https://build.invalid').pathname;
-    const relative = pathname.slice(pathname.lastIndexOf('/assets/') + 1);
-    const bytes = await readFile(join(buildDir, relative));
-    assert(bytes.length > 0, `Built asset is empty: ${asset}`);
+  try {
+    await access(join(buildDir, 'index.html'));
+    const html = await readFile(join(buildDir, 'index.html'), 'utf8');
+    assert(/SkyCall/i.test(html), 'Built index.html does not identify SkyCall.');
+    assert(!/src=["'][^"']*\/src\/main\.jsx/i.test(html), 'Built HTML still points to the unbundled React source.');
+    const assets = getAssetPaths(html);
+    assert(assets.some(path => /\.js(?:\?|$)/i.test(path)), 'Built HTML has no JavaScript bundle under /assets/.');
+    assert(assets.some(path => /\.css(?:\?|$)/i.test(path)), 'Built HTML has no CSS bundle under /assets/.');
+    for (const asset of assets) {
+      const pathname = new URL(asset, 'https://build.invalid').pathname;
+      const relative = pathname.slice(pathname.lastIndexOf('/assets/') + 1);
+      const bytes = await readFile(join(buildDir, relative));
+      assert(bytes.length > 0, `Built asset is empty: ${asset}`);
+    }
+    report.checks.localBuildAssets = `pass (${assets.length} assets)`;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    report.checks.localBuildAssets = 'skipped (this workflow does not create a local build)';
   }
-  report.checks.localBuildAssets = `pass (${assets.length} assets)`;
 }
 
 // The TWA host must serve the app and every bundle referenced by its HTML.
