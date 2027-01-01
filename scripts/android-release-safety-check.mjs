@@ -6,7 +6,7 @@ const config = fs.readFileSync('android/app/src/main/java/app/skycall/mobile/Sky
 
 const checks = [
   ['HTTPS-only launch URL', /https:\/\//.test(config) && !/http:\/\//.test(config)],
-  ['Expected SkyCall host', /skycall\.michael-adendorff9541\.workers\.dev/.test(config)],
+  ['Expected verified Pages host and project path', /michaeladendorff9541-a11y\.github\.io\/SkyCall\//.test(config)],
   ['No URL credentials or query parameters', !/https:\/\/[^"\s]*@|\?/.test(config)],
   ['Cleartext traffic disabled', /android:usesCleartextTraffic="false"/.test(manifest)],
   ['Android app backup disabled', /android:allowBackup="false"/.test(manifest)],
@@ -19,7 +19,7 @@ const checks = [
 
 let failed = false;
 for (const [name, passed] of checks) {
-  process.stdout.write(`${passed ? 'PASS' : 'FAIL'} ${name}\n`);
+  process.stdout.write(`${passed ? 'PASS' : 'FAIL'} ${name}\\n`);
   if (!passed) failed = true;
 }
 
