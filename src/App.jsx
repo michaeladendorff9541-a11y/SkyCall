@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, MessageCircle, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp, Store, Camera, RefreshCw } from 'lucide-react';
+import { Heart, MessageCircle, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp, Store, Camera, RefreshCw, Sun, House, Infinity as InfinityIcon, Sparkles, Star, Compass, Flower2, HandHeart, Sunrise, Orbit } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
 import Chat from './Chat';
 import { APP_VERSION } from './version';
@@ -36,6 +36,19 @@ function retailerLinks(country, productName) {
     ZA:[`https://www.takealot.com/all?q=${query}`,`https://www.makro.co.za/search/?text=${query}`],
   };
   return (hrefs[country] || hrefs.IN).map((href,index)=>({name:retailerNames[country]?.[index] || retailerNames.IN[index],href}));
+}
+
+const collectibleIconByName = {
+  'Everyday Sweetness': Sun, 'Favourite Hello': Sunrise, 'Little Promise': Heart,
+  'Pocket Heart': Heart, 'Chosen Company': HandHeart, 'Lighter Days': Sun,
+  'Soft Return': Orbit, 'Warm Place': House, 'Always Choose': Star,
+  'Close at Heart': Heart, 'Quiet Wonder': Sparkles, 'Wherever We Go': Compass,
+  'Favourite Wonder': Flower2, 'Home in You': House, 'My Heart Finds You': Heart,
+  'One Feeling': InfinityIcon,
+};
+function HeartMark({ name, color, size = 48 }) {
+  const Mark = collectibleIconByName[name] || Heart;
+  return <Mark className="heart-mark" aria-hidden="true" style={{color}} size={size} strokeWidth={1.45} fill="none" />;
 }
 
 export default function App() {
@@ -490,8 +503,8 @@ export default function App() {
       <section className="hearts-panel" aria-labelledby="hearts-title">
         <div className="hearts-heading"><div><p className="eyebrow">LITTLE THINGS, MEANINGFUL FEELINGS</p><h2 id="hearts-title"><Heart size={20}/> SkyCall Hearts</h2><p className="muted">Find a little love note while adding something to your wishlist.</p></div><span className="hearts-count">{hearts.length} collected</span></div>
         {heartNotice&&<p className="heart-notice" role="status">{heartNotice}<button className="text-button" onClick={()=>setHeartNotice('')} aria-label="Dismiss heart message"><X size={14}/></button></p>}
-        {incomingHearts.length>0&&<div className="incoming-hearts"><h3>Hearts sent to you</h3>{incomingHearts.map(g=><article className="incoming-heart" key={g.gift_id}><Heart className="heart-glyph" style={{color:g.color}} size={42} strokeWidth={1.45} fill="none" aria-hidden="true"/><div><strong>{g.name}</strong><span>{g.rarity} · “{g.note}”</span></div><button className="primary" disabled={Boolean(heartBusy)} onClick={()=>respondToHeart(g.gift_id,true)}>{heartBusy===g.gift_id?'…':'Accept'}</button><button className="text-button" disabled={Boolean(heartBusy)} onClick={()=>respondToHeart(g.gift_id,false)}>Decline</button></article>)}</div>}
-        {hearts.length===0?<p className="hearts-empty">Your collection is waiting for its first little heart. Add something new to your wishlist for a chance to find one.</p>:<div className="hearts-grid">{hearts.map(h=><article className="heart-item" key={h.id}><Heart className="heart-glyph" style={{color:h.color}} size={48} strokeWidth={1.45} fill="none" aria-hidden="true"/><strong>{h.name}</strong><span className={'heart-rarity rarity-'+h.rarity}>{h.rarity}</span><p>“{h.note}”</p>{collaborators.length>0&&<div className="heart-gift-controls"><select aria-label={'Choose recipient for '+h.name} value={heartRecipient[h.id]||''} onChange={e=>setHeartRecipient(old=>({...old,[h.id]:e.target.value}))}><option value="">Send to a collaborator…</option>{collaborators.map((c,i)=><option key={c.user_id} value={c.user_id}>Collaborator {i+1}</option>)}</select><button className="soft-button" disabled={!heartRecipient[h.id]||Boolean(heartBusy)} onClick={()=>sendHeart(h.id)}>{heartBusy===h.id?'Sending…':'Gift this heart'}</button></div>}</article>)}</div>}
+        {incomingHearts.length>0&&<div className="incoming-hearts"><h3>Hearts sent to you</h3>{incomingHearts.map(g=><article className="incoming-heart" key={g.gift_id}><HeartMark name={g.name} color={g.color} size={34}/><div><strong>{g.name}</strong><span className={"heart-rarity rarity-"+g.rarity}>{g.rarity}</span><span className="incoming-love-note">{g.note}</span></div><button className="primary" disabled={Boolean(heartBusy)} onClick={()=>respondToHeart(g.gift_id,true)}>{heartBusy===g.gift_id?'…':'Accept'}</button><button className="text-button" disabled={Boolean(heartBusy)} onClick={()=>respondToHeart(g.gift_id,false)}>Decline</button></article>)}</div>}
+        {hearts.length===0?<p className="hearts-empty">Your collection is waiting for its first little heart. Add something new to your wishlist for a chance to find one.</p>:<div className="hearts-grid">{hearts.map(h=><article className="heart-item" key={h.id}><HeartMark name={h.name} color={h.color}/><strong>{h.name}</strong><span className={'heart-rarity rarity-'+h.rarity}>{h.rarity}</span><p className="heart-love-note">{h.note}</p>{collaborators.length>0&&<div className="heart-gift-controls"><select aria-label={'Choose recipient for '+h.name} value={heartRecipient[h.id]||''} onChange={e=>setHeartRecipient(old=>({...old,[h.id]:e.target.value}))}><option value="">Send to a collaborator…</option>{collaborators.map((c,i)=><option key={c.user_id} value={c.user_id}>Collaborator {i+1}</option>)}</select><button className="soft-button" disabled={!heartRecipient[h.id]||Boolean(heartBusy)} onClick={()=>sendHeart(h.id)}>{heartBusy===h.id?'Sending…':'Gift this heart'}</button></div>}</article>)}</div>}
         <p className="hearts-footnote">Your first new wishlist item each UTC day has a 20% discovery chance. If a heart appears, its rarity is random: Common 65%, Rare 23%, Epic 10%, Legendary 2%. Gifts transfer ownership only after the recipient accepts.</p>
       </section>
       {notice&&<div className="notice banner">{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
