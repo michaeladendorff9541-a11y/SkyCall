@@ -54,7 +54,21 @@ jobs:
           grep -Eq '(src|href)="/assets/[^"]+\.(js|css)' dist/index.html
           test -s dist/.well-known/assetlinks.json
 
+      - name: Check whether automatic Cloudflare deployment is configured
+        id: cloudflare
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Cloudflare deployment was not run because CLOUDFLARE_API_TOKEN is not configured. The source build and checks still ran successfully."
+          fi
+
       - name: Deploy the built app to the verified Android origin
+        if: steps.cloudflare.outputs.configured == 'true'
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -63,6 +77,7 @@ jobs:
           command: deploy
 
       - name: Verify the live Android origin and Digital Asset Links
+        if: steps.cloudflare.outputs.configured == 'true'
         run: node scripts/android-hosting-check.mjs
         env:
           SKYCALL_ANDROID_ORIGIN: https://skycall.michael-adendorff9541.workers.dev
