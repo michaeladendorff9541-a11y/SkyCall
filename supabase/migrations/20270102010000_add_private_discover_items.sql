@@ -20,7 +20,7 @@ create table if not exists public.skycall_discover_items (
   updated_at timestamptz not null default now(),
   constraint skycall_discover_source_https check (
     source_url is null or (
-      char_length(source_url) <= 2048 and source_url ~ '^https://'
+      char_length(source_url) <= 2048 and source_url ~* '^https://'
     )
   )
 );
@@ -57,5 +57,23 @@ create policy "Owners can delete their Discover items"
   for delete to authenticated
   using (owner_id = (select auth.uid()));
 
-revoke all on table public.skycall_discover_items from anon, authenticated;
+create or replace function public.skycall_set_discover_updated_at()
+returns trigger
+language plpgsql
+set search_path = pg_catalog
+as $
+begin
+  new.updated_at := pg_catalog.now();
+  return new;
+end;
+$;
+
+revoke all on function public.skycall_set_discover_updated_at() from public, anon, authenticated;
+
+drop trigger if exists skycall_discover_items_set_updated_at on public.skycall_discover_items;
+create trigger skycall_discover_items_set_updated_at
+  before update on public.skycall_discover_items
+  for each row execute function public.skycall_set_discover_updated_at();
+
+revoke all on table public.skycall_discover_items from public, anon, authenticated;
 grant select, insert, update, delete on table public.skycall_discover_items to authenticated;
