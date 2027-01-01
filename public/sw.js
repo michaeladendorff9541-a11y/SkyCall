@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'skycall-shell-';
-const CACHE_NAME = 'skycall-shell-v14';
+const CACHE_NAME = 'skycall-shell-v15';
 const APP_BASE = new URL('./', self.registration.scope).pathname;
 const APP_INDEX = `${APP_BASE}index.html`;
 const APP_SHELL = [
@@ -7,6 +7,7 @@ const APP_SHELL = [
   APP_INDEX,
   `${APP_BASE}manifest.webmanifest`,
   `${APP_BASE}icons/icon-512.svg`,
+  `${APP_BASE}icons/apple-touch-icon.png`,
   `${APP_BASE}audio/skycall-intro-birds.ogg`,
   `${APP_BASE}startup-watchdog.js`,
 ];
@@ -85,8 +86,8 @@ self.addEventListener('push', event => {
     ? payload.url : APP_BASE;
   event.waitUntil(self.registration.showNotification(title, {
     body,
-    icon: `${APP_BASE}icons/icon-512.svg`,
-    badge: `${APP_BASE}icons/icon-512.svg`,
+    icon: `${APP_BASE}icons/apple-touch-icon.png`,
+    badge: `${APP_BASE}icons/apple-touch-icon.png`,
     tag: typeof payload.tag === 'string' ? payload.tag : 'skycall-update',
     renotify: false,
     data: { path: requestedPath }
