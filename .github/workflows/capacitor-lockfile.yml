@@ -1,0 +1,45 @@
+name: Regenerate Capacitor dependency lockfile
+
+on:
+  push:
+    branches:
+      - architecture/capacitor-foundation
+    paths:
+      - package.json
+
+permissions:
+  contents: write
+
+concurrency:
+  group: skycall-capacitor-lockfile
+  cancel-in-progress: false
+
+jobs:
+  lockfile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out migration branch
+        uses: actions/checkout@v7
+        with:
+          ref: architecture/capacitor-foundation
+          fetch-depth: 0
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Regenerate lockfile without running package scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Verify package manifest was not changed by npm
+        run: git diff --exit-code -- package.json
+      - name: Commit lockfile if changed
+        shell: bash
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "Lockfile is already synchronized."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "chore: synchronize Capacitor dependency lockfile"
+          git push origin HEAD:architecture/capacitor-foundation
