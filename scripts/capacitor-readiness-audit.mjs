@@ -88,7 +88,7 @@ add('android-backup-policy',
   /allowBackup="false"/.test(nativeManifest) ? 'PASS' : 'BLOCKER',
   'The new native Android manifest must retain the existing no-backup privacy policy.');
 add('android-versioning',
-  /versionCode\s+ciVersionCode/.test(nativeGradle) && /ciVersionCode\s*=\s*100000\s*\+\s*ciBuildNumber/.test(nativeGradle) ? 'PASS' : 'BLOCKER',
+  /versionCode\s+ciVersionCode/.test(nativeGradle) && /ciVersionCode\s*=\s*200000\s*\+\s*ciBuildNumber/.test(nativeGradle) ? 'PASS' : 'BLOCKER',
   'The generated Android project still needs a monotonic CI version code before it can replace the current release path.');
 add('android-release-signing',
   /signingConfigs\s*\{/.test(nativeGradle) && /ANDROID_KEYSTORE_PATH/.test(nativeGradle) && /signingConfig\s+signingConfigs\.release/.test(nativeGradle) ? 'PASS' : 'BLOCKER',
