@@ -2,14 +2,15 @@ import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 
-const origin = 'http://127.0.0.1:4173';
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
+const origin = process.env.SKYCALL_STARTUP_TEST_ORIGIN || 'http://127.0.0.1:4173';
+const manageServer = !process.env.SKYCALL_STARTUP_TEST_ORIGIN;
+const server = manageServer ? spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
   stdio: ['ignore', 'pipe', 'pipe'],
-  env: process.env,
-});
+  env: { ...process.env, VITE_BASE_PATH: '/' },
+}) : null;
 let serverOutput = '';
-server.stdout.on('data', chunk => { serverOutput += chunk.toString(); });
-server.stderr.on('data', chunk => { serverOutput += chunk.toString(); });
+server?.stdout.on('data', chunk => { serverOutput += chunk.toString(); });
+server?.stderr.on('data', chunk => { serverOutput += chunk.toString(); });
 
 async function waitForServer() {
   const deadline = Date.now() + 30000;
@@ -76,5 +77,5 @@ try {
   console.log('STARTUP_DIAGNOSTICS_PASSED');
 } finally {
   if (browser) await browser.close();
-  server.kill('SIGTERM');
+  server?.kill('SIGTERM');
 }
