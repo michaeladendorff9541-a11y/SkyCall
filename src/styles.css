@@ -1493,3 +1493,9 @@ body {
 .auth-install-panel strong { color: var(--ink); font-size: 12px; }
 .auth-install-panel p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
 .auth-install-panel .secondary { justify-self: start; min-height: 40px; }
+
+
+.chat-security-warning{position:relative;padding-right:44px}
+.chat-security-warning-close{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+.chat-security-warning-close:hover{background:#70533218}
+.chat-security-warning-close:focus-visible{outline:2px solid currentColor;outline-offset:2px}
