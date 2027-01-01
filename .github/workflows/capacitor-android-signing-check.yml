@@ -109,10 +109,14 @@ jobs:
           test -n "$VERSION_CODE"
           test "$VERSION_CODE" -gt 53
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
-          SIGNING_INFO="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$APK")"
-          printf '%s\n' "$SIGNING_INFO" | grep -F "Signer #1 certificate SHA-256 digest:"
-          ACTUAL="$(printf '%s\n' "$SIGNING_INFO" | sed -nE 's/.*Signer #1 certificate SHA-256 digest: *([0-9A-Fa-f:]+).*/\1/p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          SIGNING_INFO="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$APK" 2>&1)"
+          printf '%s\n' "$SIGNING_INFO"
+          ACTUAL="$(printf '%s\n' "$SIGNING_INFO" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ { gsub(/:/, "", $2); print tolower($2); exit }')"
           EXPECTED="0015ff27096a777fe9a2e2c1dd1cbf59f9cb56d9517f7f4cbcb0bd8cf4c06166"
+          if [ -z "$ACTUAL" ]; then
+            echo "::error::Could not read the APK signing certificate fingerprint from apksigner output."
+            exit 1
+          fi
           echo "Actual signing certificate SHA-256: $ACTUAL"
           if [ "$ACTUAL" != "$EXPECTED" ]; then
             echo "::error::Signing certificate differs from the established SkyCall certificate."
