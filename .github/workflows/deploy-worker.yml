@@ -1,5 +1,6 @@
 name: Deploy SkyCall Android hosting from GitHub source
 
+# Re-runnable deployment workflow; keep the Android origin and DAL identity stable.
 on:
   push:
     branches: [main]
