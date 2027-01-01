@@ -60,6 +60,33 @@ try {
   }
   if (runtimeErrors.length) throw new Error('Browser runtime errors during cold start: ' + runtimeErrors.join(' | '));
   console.log('PASS cold browser startup: React booted and loading screen cleared.');
+
+  // Once controlled, the installed PWA shell should still open when offline.
+  await normal.evaluate(() => new Promise((resolve, reject) => {
+    if (navigator.serviceWorker.controller) return resolve(true);
+    const timeout = window.setTimeout(() => reject(new Error('Service worker did not take control after startup.')), 10000);
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      window.clearTimeout(timeout);
+      resolve(true);
+    }, { once: true });
+  }));
+  await normal.context().setOffline(true);
+  try {
+    await normal.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    await normal.waitForFunction(() => document.documentElement.dataset.skycallBooted === 'true', null, { timeout: 15000 });
+    await normal.waitForTimeout(4500);
+    const offlineState = await normal.evaluate(() => ({
+      booted: document.documentElement.dataset.skycallBooted === 'true',
+      text: document.getElementById('root')?.innerText || '',
+      watchdogFailure: Boolean(document.getElementById('skycall-retry')),
+    }));
+    if (!offlineState.booted || offlineState.watchdogFailure || !offlineState.text.trim()) {
+      throw new Error('Cached PWA shell did not start while offline: ' + JSON.stringify(offlineState));
+    }
+    console.log('PASS offline PWA startup: cached app shell and bundles remain usable without a network connection.');
+  } finally {
+    await normal.context().setOffline(false);
+  }
   await normal.close();
 
   // Failure injection: block every application JS bundle. The watchdog must
