@@ -111,7 +111,7 @@ jobs:
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
           SIGNING_INFO="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$APK" 2>&1)"
           printf '%s\n' "$SIGNING_INFO"
-          ACTUAL="$(printf '%s\n' "$SIGNING_INFO" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ { gsub(/:/, "", $2); print tolower($2); exit }')"
+          ACTUAL="$(printf '%s\n' "$SIGNING_INFO" | awk -F': ' '/certificate SHA-256 digest:/ { gsub(/:/, "", $NF); print tolower($NF); exit }')"
           EXPECTED="0015ff27096a777fe9a2e2c1dd1cbf59f9cb56d9517f7f4cbcb0bd8cf4c06166"
           if [ -z "$ACTUAL" ]; then
             echo "::error::Could not read the APK signing certificate fingerprint from apksigner output."
