@@ -175,22 +175,40 @@ export default function App() {
   useEffect(() => {
     let active = true;
     if (!isSupabaseConfigured) { setLoading(false); return () => { active = false; }; }
+
+    // Never leave the launch screen stuck forever if browser storage or the
+    // auth session lock takes too long to respond on a device.
+    const authBootTimeout = window.setTimeout(() => {
+      if (!active) return;
+      setNotice('Sign-in is taking longer than expected. You can continue to the sign-in screen; SkyCall will still restore your session if it becomes available.');
+      setLoading(false);
+    }, 10000);
+
     supabase.auth.getSession()
       .then(({data,error}) => {
         if (!active) return;
-        if (error) setNotice(error.message);
+        window.clearTimeout(authBootTimeout);
+        setNotice(error ? error.message : '');
         setSession(data?.session ?? null);
         setLoading(false);
       })
       .catch(error => {
         if (!active) return;
+        window.clearTimeout(authBootTimeout);
         setNotice(error instanceof Error ? error.message : 'Could not restore your sign-in session. Please try again.');
         setLoading(false);
       });
+
     const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,s) => {
-      if (active) setSession(s);
+      if (!active) return;
+      setSession(s);
+      setLoading(false);
     });
-    return () => { active = false; subscription.unsubscribe(); };
+    return () => {
+      active = false;
+      window.clearTimeout(authBootTimeout);
+      subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => { if (session) { loadWishlist(); loadProfile(); } else { setWishlist(null); setProducts([]); setUpdateAnnouncementOpen(false); setProfile({display_name:'',status:'',avatar_path:null,avatar_url:''}); } }, [session]);
