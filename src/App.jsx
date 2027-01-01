@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Heart, MessageCircle, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp, Store, Camera, RefreshCw, Bell, BellOff, Sun, House, Infinity as InfinityIcon, Sparkles, Star, Compass, Flower2, HandHeart, Sunrise, Orbit } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
+import { retailerLinks } from './retailerLinks';
 const Chat = lazy(() => import('./Chat'));
 import { APP_VERSION } from './version';
 
@@ -25,26 +26,12 @@ const money = (n, currencyCode) => {
   const {locale,currency,fractionDigits} = currencyInfo(currencyCode);
   return new Intl.NumberFormat(locale,{style:'currency',currency,maximumFractionDigits:fractionDigits}).format(Number(n));
 };
-const retailerNames = {
-  IN: ['Amazon India','Flipkart'],
-  AU: ['Amazon Australia','eBay Australia','JB Hi-Fi'],
-  ZA: ['Takealot','Makro'],
-};
 const guideSteps = [
   { title:'Welcome to SkyCall', text:'A cozy little space for the things you love, the things you need, and thoughtful finds to share.', icon:Heart },
   { title:'Add a lovely find', text:'Save a product by name or image, then add a photo, description, price, or shopping link.', icon:Plus },
   { title:'Set your budget', text:'Choose a country, currency, price range, and sale target. Search trusted local retailers right from each item.', icon:Search },
   { title:'Share the wishlist', text:'Invite someone with a code, then update items together and mark them as bought. Sale targets are saved, but automatic sale alerts are not enabled.', icon:Users },
 ];
-function retailerLinks(country, productName) {
-  const query=encodeURIComponent(productName);
-  const hrefs={
-    IN:[`https://www.amazon.in/s?k=${query}`,`https://www.flipkart.com/search?q=${query}`],
-    AU:[`https://www.amazon.com.au/s?k=${query}`,`https://www.ebay.com.au/sch/i.html?_nkw=${query}`,`https://www.jbhifi.com.au/search?query=${query}`],
-    ZA:[`https://www.takealot.com/all?q=${query}`,`https://www.makro.co.za/search/?text=${query}`],
-  };
-  return (hrefs[country] || hrefs.IN).map((href,index)=>({name:retailerNames[country]?.[index] || retailerNames.IN[index],href}));
-}
 
 const collectibleIconByName = {
   'Everyday Sweetness': Sun, 'Favourite Hello': Sunrise, 'Little Promise': Heart,
