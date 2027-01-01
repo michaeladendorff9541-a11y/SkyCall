@@ -18,7 +18,7 @@ Baseline commit: `ffb961880a641cc75db448c5de5968f04d6cae15`
 - Native startup is distinguished from PWA startup. Browser install prompts and service-worker registration are skipped inside Capacitor; the PWA lifecycle remains enabled in browser/PWA mode.
 - The new Android manifest explicitly disables backup. The adaptive Android launcher icon uses the existing SkyCall mark.
 - CI has passed `npm ci`, retailer and interaction tests, the production dependency audit, the web build, both platform-generation commands, Capacitor sync, and local-bundle/config checks.
-- The first Android Gradle build reached the native lint task and exposed a lint-engine crash under AGP 9.4.1 / Gradle 9.8.2. The branch has been updated to AGP 9.6.0 / Gradle 9.9.3 for a clean rerun. Android debug/release/lint are not yet accepted.
+- The first Android Gradle build reached the native lint task and exposed a lint-engine crash under AGP 9.4.1 / Gradle 9.8.2. The branch has been updated to AGP 9.5.3 / Gradle 9.9.3 for a clean rerun. Android debug/release/lint are not yet accepted.
 - Android release versioning and signing continuity are not yet configured in the new project. The iOS Xcode build, iOS app icon, and physical-device checks are also outstanding.
 - Offline IndexedDB caching and the durable mutation outbox have not been implemented. Chat remains online-only and uncached.
 
@@ -97,7 +97,7 @@ The automated readiness script is a static inventory. It intentionally reports b
 - [x] Keep Vite's Pages base path behaviour, but explicitly set native build base to `/`.
 - [x] Generate Android/iOS platform projects in isolated paths without deleting the existing Android release project.
 - [x] Generate and sync local web assets into both native projects; verify no remote `server.url` is configured.
-- [ ] Pass Android debug, release, and lint builds under AGP 9.6.0 / Gradle 9.9.3.
+- [ ] Pass Android debug, release, and lint builds under AGP 9.5.3 / Gradle 9.9.3.
 - [ ] Configure monotonic native versioning and preserve the existing Android signing certificate.
 - [ ] Build iOS with Xcode 27+ and verify native startup on simulator/device.
 - [ ] Verify offline launch with network disabled on physical Android and iPhone devices.
