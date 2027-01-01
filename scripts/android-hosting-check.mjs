@@ -123,7 +123,7 @@ const report = { origin: base.origin, checks: {} };
     for (const icon of manifest.icons) {
       const iconUrl = new URL(icon.src, 'https://build.invalid/');
       assert(iconUrl.origin === 'https://build.invalid', 'Built manifest icon must be a local asset: ' + icon.src);
-      const iconFile = join(buildDir, decodeURIComponent(iconUrl.pathname.replace(/^\\//, '')));
+      const iconFile = join(buildDir, decodeURIComponent(iconUrl.pathname.slice(1)));
       const iconBytes = await readFile(iconFile);
       assertManifestIcon(iconBytes, icon.type, icon, 'Built manifest icon ' + icon.src);
     }
