@@ -141,7 +141,7 @@ jobs:
       - name: Commit generated native project sources before platform build
         shell: bash
         env:
-          TARGET_BRANCH: ${{ github.ref_name }}
+          TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
         run: |
           git add capacitor/android capacitor/ios
           if git diff --cached --quiet; then
