@@ -118,4 +118,4 @@ These observations were made from the current `main` source and the prior read-o
 
 ## Current status
 
-This initial branch contains the security programme and baseline audit only. It does not change application behaviour, database schema, authentication, storage, or encryption. No production deployment has been made from this branch.
+This branch contains the security programme, baseline audit, E2EE/recovery-vault specification, and an initial zero-dependency source regression suite wired into CI. The new checks do not modify application behaviour, database schema, authentication, storage, or encryption. Database integration tests, protocol selection, recovery-vault implementation, E2EE implementation, and independent review remain outstanding. No production deployment has been made from this branch.
