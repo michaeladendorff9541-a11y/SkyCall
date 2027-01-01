@@ -1,3 +1,4 @@
+// Web/PWA cache only; Capacitor native builds deliberately skip service-worker registration.
 const CACHE_PREFIX = 'skycall-shell-';
 const CACHE_NAME = 'skycall-shell-v15';
 const APP_BASE = new URL('./', self.registration.scope).pathname;
