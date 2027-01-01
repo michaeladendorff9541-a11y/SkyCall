@@ -13,8 +13,10 @@ const checks = [
   ['Portrait orientation', /android:screenOrientation="portrait"/.test(manifest)],
   ['Internet permission declared', /android\.permission\.INTERNET/.test(manifest)],
   ['Expected package ID', /applicationId 'app\.skycall\.mobile'/.test(gradle)],
-  ['Test build label is explicit', /android:label="SkyCall Test"/.test(manifest)],
-  ['No permanent release signing config in test branch', !/signingConfig\s+signingConfigs\./.test(gradle)],
+  ['Manifest label uses build variant placeholder', /android:label="\$\{appLabel\}"/.test(manifest)],
+  ['Release build has a dedicated SkyCall label', /manifestPlaceholders = \[appLabel: 'SkyCall'\]/.test(gradle)],
+  ['Release signing is supplied through environment only', /ANDROID_KEYSTORE_PASSWORD/.test(gradle) && /ANDROID_KEY_PASSWORD/.test(gradle)],
+  ['No keystore or password committed in build configuration', !/storePassword\s+['"][^'"]+['"]|keyPassword\s+['"][^'"]+['"]/.test(gradle)],
 ];
 
 let failed = false;
