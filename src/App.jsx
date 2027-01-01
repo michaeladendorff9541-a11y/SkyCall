@@ -325,7 +325,7 @@ export default function App() {
   async function enablePush() {
     if (pushBusy) return;
     if (!pushPublicKey) { setPushStatus('The push service is not configured yet.'); return; }
-    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
     if (isIOS && !standalone) {
       setPushStatus('On iPhone, add SkyCall to your Home Screen and open the installed app before enabling notifications.');
@@ -387,6 +387,21 @@ export default function App() {
     } finally {
       setPushBusy(false);
     }
+  }
+
+  async function signOutUser() {
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if (subscription && session?.user?.id) {
+        await supabase.from('skycall_push_subscriptions')
+          .delete().eq('user_id', session.user.id).eq('endpoint', subscription.endpoint);
+        await subscription.unsubscribe();
+      }
+    } catch (error) {
+      console.warn('Could not clean up this device notification subscription:', error);
+    }
+    await supabase.auth.signOut();
   }
 
   useEffect(() => {
@@ -740,7 +755,7 @@ export default function App() {
   if (!session) return <main className="auth-shell"><div className="auth-card"><Brand/><p className="eyebrow">A SHARED LITTLE SPACE</p><h1>{mode==='signin'?'Welcome back':'Make it yours'}</h1><p className="muted">A little place for all I want.</p><form onSubmit={authenticate} className="stack"><label>Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength="6" value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 6 characters"/></label><button className="primary" disabled={authBusy}>{authBusy?<LoaderCircle className="spin"/>:null}{mode==='signin'?'Sign in':'Create account'}</button></form><p className="switch">{mode==='signin'?'New to SkyCall?':'Already have an account?'} <button className="text-button" onClick={()=>{setMode(mode==='signin'?'signup':'signin');setNotice('');}}>{mode==='signin'?'Create an account':'Sign in'}</button></p>{notice&&<p className="notice">{notice}</p>}<div className="auth-install-panel"><strong>Use SkyCall like an app</strong>{isInstalled?<p>SkyCall is installed on this device.</p>:installAvailable?<button type="button" className="secondary" onClick={installApp}>Install SkyCall</button>:<p>Android: Chrome menu ⋮ → Install app. iPhone: Safari Share → Add to Home Screen.</p>}</div><p className="fine">Private by design · Made to be shared <span>·</span> A Smitten project <span>·</span> v{APP_VERSION} <span>·</span> <button type="button" className="text-button about-text-link" onClick={()=>setShowAbout(true)}>About SkyCall</button></p></div></main>;
 
   return <div className="app-shell">
-    <header className="topbar"><Brand/><div className="top-actions"><button className="chat-open-button" onClick={()=>setShowChat(true)} aria-label="Open SkyCall Chat"><MessageCircle size={17}/><span>Chat</span></button><button className="guide-button" onClick={showGuide} aria-label="Show SkyCall guide"><CircleHelp size={17}/><span>Guide</span></button><label className="country-picker"><span className="sr-only">Your country and currency</span><select aria-label="Your country and currency" value={country} onChange={changeCountry}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><button className="update-app-button" onClick={()=>setShowAppManager(true)} title="Installation and app updates"><RefreshCw size={15}/><span>App &amp; updates</span>{updateAvailable&&<i className="app-update-dot" aria-label="Update available"/>}</button><button className="profile-trigger" onClick={()=>setProfileOpen(true)} aria-label="Open your profile"><span className="profile-trigger-avatar">{profile.avatar_url?<img src={profile.avatar_url} alt=""/>:<Users size={17}/>}</span><span>{profile.display_name||session.user.email?.split('@')[0]||'Your profile'}</span></button><button className="icon-button" title="Sign out" onClick={()=>supabase.auth.signOut()}><LogOut size={18}/></button></div></header>
+    <header className="topbar"><Brand/><div className="top-actions"><button className="chat-open-button" onClick={()=>setShowChat(true)} aria-label="Open SkyCall Chat"><MessageCircle size={17}/><span>Chat</span></button><button className="guide-button" onClick={showGuide} aria-label="Show SkyCall guide"><CircleHelp size={17}/><span>Guide</span></button><label className="country-picker"><span className="sr-only">Your country and currency</span><select aria-label="Your country and currency" value={country} onChange={changeCountry}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><button className="update-app-button" onClick={()=>setShowAppManager(true)} title="Installation and app updates"><RefreshCw size={15}/><span>App &amp; updates</span>{updateAvailable&&<i className="app-update-dot" aria-label="Update available"/>}</button><button className="profile-trigger" onClick={()=>setProfileOpen(true)} aria-label="Open your profile"><span className="profile-trigger-avatar">{profile.avatar_url?<img src={profile.avatar_url} alt=""/>:<Users size={17}/>}</span><span>{profile.display_name||session.user.email?.split('@')[0]||'Your profile'}</span></button><button className="icon-button" title="Sign out" onClick={signOutUser}><LogOut size={18}/></button></div></header>
     <main className="main-content">
       <section className="welcome"><div><p className="eyebrow">YOUR SHARED SPACE</p><h1>{wishlist?.name||'Our Wishlist'}<Heart className="heading-heart" size={25}/></h1><p className="muted">A little place for all I want.</p></div><button className="invite-button" onClick={makeInvite} disabled={inviteBusy}><Users size={17}/> {inviteBusy?'Creating…':'Invite someone'}</button></section>
       {updateAnnouncementOpen&&<section className="update-announcement" role="status" aria-label="SkyCall update announcement"><div className="update-announcement-icon"><Heart size={19}/></div><div className="update-announcement-copy"><p className="eyebrow">A LITTLE SKYCall UPDATE</p><h2>SkyCall Hearts have arrived!</h2><p>Discover collectible love notes, send hearts to wishlist collaborators, and enjoy a few improvements to shared wishlists.</p></div><button className="icon-button" onClick={dismissUpdateAnnouncement} aria-label="Dismiss update announcement"><X size={18}/></button></section>}
