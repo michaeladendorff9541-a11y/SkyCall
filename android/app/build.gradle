@@ -2,6 +2,13 @@ plugins {
     id 'com.android.application'
 }
 
+def releaseStorePath = System.getenv('ANDROID_KEYSTORE_PATH')
+def releaseStorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+def releaseKeyAlias = System.getenv('ANDROID_KEY_ALIAS')
+def releaseKeyPassword = System.getenv('ANDROID_KEY_PASSWORD')
+def hasReleaseSigning = [releaseStorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword]
+    .every { value -> value != null && !value.isBlank() }
+
 android {
     namespace 'app.skycall.mobile'
     compileSdk 35
@@ -11,7 +18,30 @@ android {
         minSdk 23
         targetSdk 35
         versionCode 1
-        versionName '0.1.0-test'
+        versionName '0.1.0'
+        manifestPlaceholders = [appLabel: 'SkyCall Test']
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseStorePath)
+                storeType 'PKCS12'
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+            manifestPlaceholders = [appLabel: 'SkyCall']
+            minifyEnabled false
+        }
     }
 }
 
