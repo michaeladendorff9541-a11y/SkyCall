@@ -20,8 +20,11 @@
 
       try {
         if ('serviceWorker' in navigator) {
+          const appScope = new URL('./', window.location.href).href;
           const registrations = await navigator.serviceWorker.getRegistrations();
-          await Promise.all(registrations.map(registration => registration.unregister()));
+          await Promise.all(registrations
+            .filter(registration => registration.scope === appScope)
+            .map(registration => registration.unregister()));
         }
       } catch (error) {
         console.warn('SkyCall could not reset its service worker:', error);
