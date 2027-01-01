@@ -54,6 +54,11 @@ function HeartMark({ name, color, size = 48 }) {
 export default function App() {
   const [session,setSession] = useState(null);
   const [loading,setLoading] = useState(true);
+  const [introLoopComplete,setIntroLoopComplete] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIntroLoopComplete(true), 3800);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [email,setEmail] = useState('');
   const [password,setPassword] = useState('');
   const [mode,setMode] = useState('signin');
@@ -573,7 +578,7 @@ export default function App() {
     if (lensInputRef.current) lensInputRef.current.value='';
   }
 
-  if (loading) return <LoadingScreen />;
+  if (loading || !introLoopComplete) return <LoadingScreen />;
   if (!isSupabaseConfigured) return <Setup />;
   if (!session) return <main className="auth-shell"><div className="auth-card"><Brand/><p className="eyebrow">A SHARED LITTLE SPACE</p><h1>{mode==='signin'?'Welcome back':'Make it yours'}</h1><p className="muted">A little place for all I want.</p><form onSubmit={authenticate} className="stack"><label>Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength="6" value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 6 characters"/></label><button className="primary" disabled={authBusy}>{authBusy?<LoaderCircle className="spin"/>:null}{mode==='signin'?'Sign in':'Create account'}</button></form><p className="switch">{mode==='signin'?'New to SkyCall?':'Already have an account?'} <button className="text-button" onClick={()=>{setMode(mode==='signin'?'signup':'signin');setNotice('');}}>{mode==='signin'?'Create an account':'Sign in'}</button></p>{notice&&<p className="notice">{notice}</p>}<p className="fine">Private by design · Made to be shared <span>·</span> A Smitten project <span>·</span> v{APP_VERSION}</p></div></main>;
 
