@@ -61,12 +61,12 @@ create or replace function public.skycall_set_discover_updated_at()
 returns trigger
 language plpgsql
 set search_path = pg_catalog
-as $
+as $function$
 begin
   new.updated_at := pg_catalog.now();
   return new;
 end;
-$;
+$function$;
 
 revoke all on function public.skycall_set_discover_updated_at() from public, anon, authenticated;
 
