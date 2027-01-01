@@ -12,7 +12,7 @@ Baseline commit: `ffb961880a641cc75db448c5de5968f04d6cae15`
 
 ### Current implementation status
 
-- Capacitor `9.0.0` is pinned across core, Android, iOS, and CLI. Native tooling runs on Node 24.
+- Capacitor `9.2.1` is pinned across core, Android, iOS, and CLI. Native tooling runs on Node 24.
 - `capacitor.config.json` uses `webDir: dist`, app ID `app.skycall.mobile`, and isolated native project paths `capacitor/android` and `capacitor/ios`. The existing root `android/` TWA project is preserved.
 - Both Capacitor platform projects have been generated and synchronized with the local Vite bundle. The generated Android entry point extends `BridgeActivity`; iOS uses the Capacitor 9 SwiftUI entry point.
 - Native startup is distinguished from PWA startup. Browser install prompts and service-worker registration are skipped inside Capacitor; the PWA lifecycle remains enabled in browser/PWA mode.
@@ -92,7 +92,7 @@ The automated readiness script is a static inventory. It intentionally reports b
 ## Phased implementation and acceptance gates
 
 ### Phase 1 — dependency and build foundation
-- [x] Select and pin Capacitor 9.0.0 across core, Android, iOS, and CLI; use Node 24 for Capacitor tooling.
+- [x] Select and pin Capacitor 9.2.1 across core, Android, iOS, and CLI; use Node 24 for Capacitor tooling.
 - [x] Add Capacitor config with `webDir: dist`, app ID `app.skycall.mobile`, and SkyCall app name.
 - [x] Keep Vite's Pages base path behaviour, but explicitly set native build base to `/`.
 - [x] Generate Android/iOS platform projects in isolated paths without deleting the existing Android release project.
