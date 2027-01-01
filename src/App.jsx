@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp, Store, Camera, RefreshCw } from 'lucide-react';
+import { Heart, MessageCircle, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp, Store, Camera, RefreshCw } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
+import Chat from './Chat';
 
 const UPDATE_ANNOUNCEMENT_ID = 'skycall-hearts-launch-2026-12';
 const blank = { name:'', description:'', price:'', min_price:'', max_price:'', sale_percentage:20, currency_code:'INR', country_code:'IN', product_url:'', image_url:'', category:'Wishlist', store_location:'', status:'wanted' };
@@ -60,6 +61,7 @@ export default function App() {
   const [quickAdding,setQuickAdding] = useState('');
   const [invite,setInvite] = useState('');
   const [inviteBusy,setInviteBusy] = useState(false);
+  const [inviteCode,setInviteCode] = useState('');
   const [country,setCountry] = useState(() => localStorage.getItem('skycall-country') || 'IN');
   const [guideOpen,setGuideOpen] = useState(false);
   const [guideStep,setGuideStep] = useState(0);
@@ -73,6 +75,7 @@ export default function App() {
   const [heartNotice,setHeartNotice] = useState('');
   const [updateAnnouncementOpen,setUpdateAnnouncementOpen] = useState(false);
   const [updateBusy,setUpdateBusy] = useState(false);
+  const [showChat,setShowChat] = useState(false);
 
   function changeCountry(event) {
     const selected = event.target.value;
@@ -372,18 +375,44 @@ export default function App() {
     }
   }
   async function makeInvite() {
-    setInviteBusy(true); setNotice('');
+    if (inviteBusy) return;
+    setInviteBusy(true);
+    setNotice('Creating your invite code…');
     try {
       const {data,error}=await supabase.rpc('create_wishlist_invite');
-      if(error) setNotice(error.message);
-      else {
-        try { await navigator.clipboard.writeText(data); setNotice('Invite code copied: '+data); }
-        catch { setNotice('Your invite code is: '+data+' — copy it and send it to the other person.'); }
-      }
+      if (error) throw error;
+      if (typeof data !== 'string' || !data.trim()) throw new Error('SkyCall did not receive an invite code. Please try again.');
+      setInviteCode(data.trim());
+      setNotice('');
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Could not create an invite. Please try again.');
+      setNotice(error instanceof Error ? 'Invite could not be created: ' + error.message : 'Invite could not be created. Please try again.');
     } finally {
       setInviteBusy(false);
+    }
+  }
+
+  async function copyInviteCode() {
+    const message = 'Join my SkyCall shared wishlist with this invite code: ' + inviteCode;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(message);
+      setNotice('Invite message copied. Send it to the person you want to invite.');
+    } catch {
+      setNotice('Copy this invite code and send it to the other person: ' + inviteCode);
+    }
+  }
+
+  async function shareInviteCode() {
+    const message = 'Join my SkyCall shared wishlist with this invite code: ' + inviteCode;
+    if (typeof navigator.share !== 'function') {
+      await copyInviteCode();
+      return;
+    }
+    try {
+      await navigator.share({ title: 'Join me on SkyCall', text: message });
+      setNotice('Your SkyCall invite is ready to share.');
+    } catch (error) {
+      if (error?.name !== 'AbortError') setNotice('Sharing is unavailable here. Use Copy invite instead.');
     }
   }
   const visible=useMemo(()=>products.filter(p=>{
@@ -417,6 +446,31 @@ export default function App() {
     setLensPhoto(file);
   }
 
+  async function openLensSearch() {
+    if (!lensPhoto) {
+      setLensError('Choose a photo first.');
+      return;
+    }
+    setLensError('');
+    if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+      try {
+        if (navigator.canShare({ files: [lensPhoto] })) {
+          await navigator.share({
+            files: [lensPhoto],
+            title: 'Search this image',
+            text: 'Open this image in Google Lens to find matching products.'
+          });
+          return;
+        }
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+        setLensError('Could not share the photo. You can still open Google Lens and choose the photo there.');
+      }
+    }
+    window.open('https://lens.google.com/', '_blank', 'noopener,noreferrer');
+    setLensError('In Google Lens, tap the camera/upload option and select the same photo from your device. Your photo is not uploaded by SkyCall.');
+  }
+
   function clearLensPhoto() {
     setLensPhoto(null);
     setLensError('');
@@ -425,10 +479,10 @@ export default function App() {
 
   if (loading) return <LoadingScreen />;
   if (!isSupabaseConfigured) return <Setup />;
-  if (!session) return <main className="auth-shell"><div className="auth-card"><Brand/><p className="eyebrow">A SHARED LITTLE SPACE</p><h1>{mode==='signin'?'Welcome back':'Make it yours'}</h1><p className="muted">A little place for all I want.</p><form onSubmit={authenticate} className="stack"><label>Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength="6" value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 6 characters"/></label><button className="primary" disabled={authBusy}>{authBusy?<LoaderCircle className="spin"/>:null}{mode==='signin'?'Sign in':'Create account'}</button></form><p className="switch">{mode==='signin'?'New to SkyCall?':'Already have an account?'} <button className="text-button" onClick={()=>{setMode(mode==='signin'?'signup':'signin');setNotice('');}}>{mode==='signin'?'Create an account':'Sign in'}</button></p>{notice&&<p className="notice">{notice}</p>}<p className="fine">Private by design · Made to be shared</p></div></main>;
+  if (!session) return <main className="auth-shell"><div className="auth-card"><Brand/><p className="eyebrow">A SHARED LITTLE SPACE</p><h1>{mode==='signin'?'Welcome back':'Make it yours'}</h1><p className="muted">A little place for all I want.</p><form onSubmit={authenticate} className="stack"><label>Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength="6" value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 6 characters"/></label><button className="primary" disabled={authBusy}>{authBusy?<LoaderCircle className="spin"/>:null}{mode==='signin'?'Sign in':'Create account'}</button></form><p className="switch">{mode==='signin'?'New to SkyCall?':'Already have an account?'} <button className="text-button" onClick={()=>{setMode(mode==='signin'?'signup':'signin');setNotice('');}}>{mode==='signin'?'Create an account':'Sign in'}</button></p>{notice&&<p className="notice">{notice}</p>}<p className="fine">Private by design · Made to be shared <span>·</span> A Smitten project</p></div></main>;
 
   return <div className="app-shell">
-    <header className="topbar"><Brand/><div className="top-actions"><button className="guide-button" onClick={showGuide} aria-label="Show SkyCall guide"><CircleHelp size={17}/><span>Guide</span></button><label className="country-picker"><span className="sr-only">Your country and currency</span><select aria-label="Your country and currency" value={country} onChange={changeCountry}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><button className="update-app-button" onClick={updateApp} disabled={updateBusy} title="Check for and load the latest SkyCall version"><RefreshCw size={15} className={updateBusy?'spin':''}/><span>{updateBusy?'Checking…':'Update app'}</span></button><span className="user-email">{session.user.email}</span><button className="icon-button" title="Sign out" onClick={()=>supabase.auth.signOut()}><LogOut size={18}/></button></div></header>
+    <header className="topbar"><Brand/><div className="top-actions"><button className="chat-open-button" onClick={()=>setShowChat(true)} aria-label="Open SkyCall Chat"><MessageCircle size={17}/><span>Chat</span></button><button className="guide-button" onClick={showGuide} aria-label="Show SkyCall guide"><CircleHelp size={17}/><span>Guide</span></button><label className="country-picker"><span className="sr-only">Your country and currency</span><select aria-label="Your country and currency" value={country} onChange={changeCountry}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><button className="update-app-button" onClick={updateApp} disabled={updateBusy} title="Check for and load the latest SkyCall version"><RefreshCw size={15} className={updateBusy?'spin':''}/><span>{updateBusy?'Checking…':'Update app'}</span></button><span className="user-email">{session.user.email}</span><button className="icon-button" title="Sign out" onClick={()=>supabase.auth.signOut()}><LogOut size={18}/></button></div></header>
     <main className="main-content">
       <section className="welcome"><div><p className="eyebrow">YOUR SHARED SPACE</p><h1>{wishlist?.name||'Our Wishlist'}<Heart className="heading-heart" size={25}/></h1><p className="muted">A little place for all I want.</p></div><button className="invite-button" onClick={makeInvite} disabled={inviteBusy}><Users size={17}/> {inviteBusy?'Creating…':'Invite someone'}</button></section>
       {updateAnnouncementOpen&&<section className="update-announcement" role="status" aria-label="SkyCall update announcement"><div className="update-announcement-icon"><Heart size={19}/></div><div className="update-announcement-copy"><p className="eyebrow">A LITTLE SKYCall UPDATE</p><h2>SkyCall Hearts have arrived!</h2><p>Discover collectible love notes, send hearts to wishlist collaborators, and enjoy a few improvements to shared wishlists.</p></div><button className="icon-button" onClick={dismissUpdateAnnouncement} aria-label="Dismiss update announcement"><X size={18}/></button></section>}
@@ -440,6 +494,8 @@ export default function App() {
         <p className="hearts-footnote">Your first new wishlist item each UTC day has a 20% discovery chance. If a heart appears, its rarity is random: Common 65%, Rare 23%, Epic 10%, Legendary 2%. Gifts transfer ownership only after the recipient accepts.</p>
       </section>
       {notice&&<div className="notice banner">{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
+      {inviteCode&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setInviteCode('')}}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="invite-title"><div className="modal-head"><div><p className="eyebrow">A LITTLE SPACE TO SHARE</p><h2 id="invite-title">Your SkyCall invite</h2></div><button className="icon-button" onClick={()=>setInviteCode('')} aria-label="Close invite"><X size={18}/></button></div><p className="muted">Send this code to the person you want to share your wishlist with.</p><p className="invite-code" aria-label="Invite code">{inviteCode}</p><div className="form-footer"><button className="secondary" type="button" onClick={copyInviteCode}>Copy invite</button><button className="primary" type="button" onClick={shareInviteCode}>Share invite</button></div></section></div>}
+
       <section className="shop-finder" aria-labelledby="shop-finder-title">
         <div className="shop-finder-heading">
           <div><p className="eyebrow">A LITTLE SOMETHING YOU LOVE?</p><h2 id="shop-finder-title">Find a product and save it</h2><p className="shop-finder-copy">Search by photo with Google Lens or use a simple product term at supported shops.</p></div>
@@ -449,7 +505,7 @@ export default function App() {
           <div className="photo-search-form">
             <label className="photo-picker"><Camera size={19}/><span>{lensPhoto?'Choose a different photo':'Take or choose a product photo'}</span><input ref={lensInputRef} type="file" name="encoded_image" accept="image/*" capture="environment" onChange={chooseLensPhoto}/></label>
             {lensPreview&&<div className="photo-preview"><img src={lensPreview} alt="Selected product to search"/><div><strong>Photo ready</strong><span>{lensPhoto?.name}</span></div></div>}
-            {lensPhoto&&<div className="photo-actions"><a className="primary" href="https://lens.google.com/" target="_blank" rel="noreferrer"><Search size={16}/> Open Google Lens <ExternalLink size={14}/></a><button className="text-button" type="button" onClick={clearLensPhoto}>Remove photo</button></div>}
+            {lensPhoto&&<div className="photo-actions"><button className="primary" type="button" onClick={openLensSearch}><Search size={16}/> Share photo / Open Google Lens <ExternalLink size={14}/></button><button className="text-button" type="button" onClick={clearLensPhoto}>Remove photo</button></div>}
           </div>
           {lensError&&<p className="photo-error" role="alert">{lensError}</p>}
           <p className="photo-privacy">Google Lens opens in a new tab. For privacy and browser security, choose the photo again on the Google Lens page; SkyCall does not upload it directly.</p>
@@ -469,8 +525,9 @@ export default function App() {
       {visible.length===0?<div className="empty"><div className="empty-icon"><ShoppingBag size={25}/></div><h2>{products.length?'Nothing found':'A little room for lovely things'}</h2><p>{products.length?'Try another search or filter.':'Add the first thing to your shared wishlist.'}</p><button className="primary" onClick={openNew}><Plus size={17}/> Add a product</button></div>:<div className="product-grid">{visible.map(p=><ProductCard key={p.id} product={p} onEdit={()=>openEdit(p)} onToggle={()=>toggleBought(p)} onDelete={()=>deleteProduct(p.id)}/>)}</div>}
       {cozyIntroOpen&&<section className="cozy-intro"><span className="cozy-intro-icon"><Heart size={22}/></span><div><p className="eyebrow">A LITTLE NOTE</p><h2>Keep the lovely things close.</h2><p className="muted">A good idea can start small. Save it here, add the details when you’re ready, and enjoy making a little wish list together.</p></div><Heart className="cozy-decoration" size={42}/><button className="icon-button cozy-dismiss" onClick={()=>setCozyIntroOpen(false)} aria-label="Dismiss welcome note"><X size={17}/></button></section>}
       <section className="join-panel"><div><p className="eyebrow">ALREADY HAVE AN INVITE?</p><h3>Join your shared wishlist</h3><p className="muted">Enter the code shared with you to see the same list.</p></div><form onSubmit={joinShared}><input value={invite} onChange={e=>setInvite(e.target.value)} placeholder="Invite code" required/><button className="secondary" disabled={inviteBusy}>{inviteBusy?'Joining…':'Join wishlist'}</button></form></section>
-      <footer>SkyCall <span>·</span> A little place for all I want.</footer>
+      <footer>SkyCall <span>·</span> A little place for all I want. <span>·</span> <small className="company-attribution">A project by Smitten (working business name)</small></footer>
     </main>
+    {showChat&&<Chat session={session} onClose={()=>setShowChat(false)}/>}
     {guideOpen&&<GuideModal step={guideStep} setStep={setGuideStep} onClose={closeGuide} onComplete={completeGuide}/>}
     {showForm&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowForm(false)}}><section className="modal"><div className="modal-head"><div><p className="eyebrow">{editing?'MAKE A CHANGE':'SAVE SOMETHING LOVELY'}</p><h2>{editing?'Edit product':'Add to the wishlist'}</h2></div><button className="icon-button" onClick={()=>setShowForm(false)}><X/></button></div><form onSubmit={saveProduct} className="form-grid"><label className="full">Product name *<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="What caught your eye?"/></label><label className="full">Description<textarea value={form.description||''} onChange={e=>setForm({...form,description:e.target.value})} placeholder="A few details…"/></label><label>Country & currency<select value={form.country_code} onChange={e=>{const selected=e.target.value;setForm({...form,country_code:selected,currency_code:countries[selected].currency});setCountry(selected);localStorage.setItem('skycall-country',selected);}}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><label>Current price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.price??''} onChange={e=>setForm({...form,price:e.target.value})} placeholder="Optional"/></label><label>Minimum price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.min_price??''} onChange={e=>setForm({...form,min_price:e.target.value})} placeholder="Optional"/></label><label>Maximum price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.max_price??''} onChange={e=>setForm({...form,max_price:e.target.value})} placeholder="Optional"/></label><label>Sale target (%)<input type="number" min="1" max="100" step="1" value={form.sale_percentage??20} onChange={e=>setForm({...form,sale_percentage:e.target.value})} required/></label><p className="form-hint full">Saved with this item. Automatic price monitoring and push alerts aren’t available in the free version.</p><label>Category<input value={form.category||''} onChange={e=>setForm({...form,category:e.target.value})} placeholder="Fashion, home…"/></label><label className="full">Product image URL<input type="url" value={form.image_url||''} onChange={e=>setForm({...form,image_url:e.target.value})} placeholder="https://…"/></label><label className="full">Shopping link<input type="url" value={form.product_url||''} onChange={e=>setForm({...form,product_url:e.target.value})} placeholder="https://…"/></label><label className="full">Store / location<input value={form.store_location||''} onChange={e=>setForm({...form,store_location:e.target.value})} placeholder={`Store name or city in ${countries[form.country_code].name}`}/></label><label>Status<select value={form.status||'wanted'} onChange={e=>setForm({...form,status:e.target.value})}><option value="wanted">Still wanted</option><option value="purchased">Bought</option></select></label><div className="form-footer full"><button type="button" className="secondary" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary" disabled={saving}>{saving?'Saving…':'Save product'}</button></div></form></section></div>}
   </div>;
