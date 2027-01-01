@@ -503,7 +503,7 @@ export default function App() {
     try {
       const {data:giftId,error}=await supabase.rpc('send_skycall_heart',{p_heart_id:heartId,p_recipient_id:recipientId,p_wishlist_id:wishlist.id});
       if (error) throw error;
-      supabase.functions.invoke('skycall-push',{body:{action:'heart_gift',gift_id:giftId,app_path:import.meta.env.BASE_URL}}).then(({error:pushError})=>{if(pushError)console.warn('SkyCall notification could not be sent:',pushError.message);});
+      supabase.functions.invoke('skycall-push',{body:{action:'heart_gift',gift_id:giftId,app_path:import.meta.env.BASE_URL}}).then(({error:pushError})=>{if(pushError)console.warn('SkyCall notification could not be sent:',pushError.message);}).catch(pushError=>console.warn('SkyCall notification could not be sent:',pushError));
       setHeartNotice('Your heart is on its way. It will transfer when they accept it.');
       await refreshHearts(wishlist.id);
     } catch(error) {
