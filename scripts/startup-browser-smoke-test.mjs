@@ -30,7 +30,7 @@ try {
   browser = await chromium.launch({ headless: true });
 
   // Normal cold start: the React entry must execute and leave the splash screen.
-  const normal = await browser.newPage({ serviceWorkers: 'block' });
+  const normal = await browser.newPage();
   const runtimeErrors = [];
   const failedRequests = [];
   const badResponses = [];
