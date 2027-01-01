@@ -1,6 +1,6 @@
 # Running SkyCall chat security regression checks
 
-The SQL suite in `supabase/tests/chat_rls_regression.test.sql` uses pgTAP to check the live schema's chat authorization contract.
+The SQL suite in `supabase/tests/chat_rls_regression.test.sql` uses pgTAP to check SkyCall's chat authorization contract.
 
 ## Run locally
 
@@ -33,4 +33,6 @@ The tests intentionally preserve the current restriction that only rows marked `
 
 ## Current execution status
 
-The connected hosted Supabase project does not currently have the pgTAP extension installed. I did not enable an extension in production just to run this suite. The suite therefore remains unexecuted until it is run against a disposable local Supabase database with pgTAP available. A passing frontend build would not substitute for this database-level test.
+A separate read-only catalog query was executed against the hosted project on 2027-01-01. **All 14 equivalent catalog/privilege checks returned true**, covering the RLS flags, message policy conditions, direct table privileges, and elevated table privileges. This confirms the inspected policy and grant definitions currently match the intended contract.
+
+This was not a pgTAP execution and did not create or sign in as two test users. The hosted project does not currently have pgTAP installed, and I did not enable an extension in production just to run this suite. The pgTAP file therefore remains unexecuted until it is run against a disposable local Supabase database with pgTAP available. A catalog pass does not prove runtime isolation between two independent authenticated sessions.
