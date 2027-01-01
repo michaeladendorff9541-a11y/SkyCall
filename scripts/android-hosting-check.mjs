@@ -19,6 +19,11 @@ async function get(path) {
   return { response, url };
 }
 
+function assertJavaScriptBody(body, label) {
+  assert(typeof body === 'string' && body.trim().length > 0, `${label} is empty.`);
+  assert(!/^\\s*(?:<!doctype\\s+html|<html)\\b/i.test(body), `${label} returned HTML instead of JavaScript.`);
+}
+
 function getAssetPaths(html) {
   return [...html.matchAll(/(?:src|href)=["']([^"']*\/assets\/[^"']+)["']/gi)]
     .map(match => match[1])
@@ -57,6 +62,8 @@ const report = { origin: base.origin, checks: {} };
   assert(response.status === 200, `Root returned HTTP ${response.status}`);
   assert((response.headers.get('content-type') || '').includes('text/html'), 'Root did not return HTML.');
   assert(/SkyCall/i.test(html), 'Root HTML does not identify SkyCall.');
+  assert(/type=[\"']module[\"'][^>]*src=|src=[\"'][^\"']+[\"'][^>]*type=[\"']module[\"']/i.test(html), 'Production HTML has no module entry point.');
+  assert(/startup-watchdog\\.js/.test(html), 'Production HTML does not load the startup watchdog.');
   assert(!/src=["'][^"']*\/src\/main\.jsx/i.test(html), 'Production HTML points to unbundled React source.');
   const assets = getAssetPaths(html);
   assert(assets.some(path => /\.js(?:\?|$)/i.test(path)), 'Production HTML has no JavaScript bundle under /assets/.');
@@ -67,8 +74,9 @@ const report = { origin: base.origin, checks: {} };
     const type = assetResponse.headers.get('content-type') || '';
     if (/\.js(?:\?|$)/i.test(asset)) assert(/javascript|ecmascript/i.test(type), `JavaScript asset has wrong content type: ${type}`);
     if (/\.css(?:\?|$)/i.test(asset)) assert(type.includes('text/css'), `CSS asset has wrong content type: ${type}`);
-    const body = await assetResponse.arrayBuffer();
-    assert(body.byteLength > 0, `Production asset is empty: ${asset}`);
+    const body = await assetResponse.text();
+    if (/\\.js(?:\\?|$)/i.test(asset)) assertJavaScriptBody(body, `Production JavaScript asset ${asset}`);
+    else assert(body.trim().length > 0, `Production asset is empty: ${asset}`);
   }
   report.checks.rootAppAndBundles = `pass (${assets.length} assets fetched)`;
 }
@@ -79,7 +87,20 @@ const report = { origin: base.origin, checks: {} };
   assert(response.status === 200, `Service worker returned HTTP ${response.status}`);
   const source = await response.text();
   assert(source.includes('addEventListener') && source.includes('fetch'), 'Service worker response is not the expected script.');
+  assert(source.includes('startup-watchdog.js'), 'Service worker does not precache the startup watchdog.');
   report.checks.serviceWorker = 'pass';
+}
+
+// The recovery script itself must be served as executable JavaScript, not an SPA HTML fallback.
+{
+  const { response } = await get('/startup-watchdog.js');
+  assert(response.status === 200, `Startup watchdog returned HTTP ${response.status}`);
+  const type = response.headers.get('content-type') || '';
+  assert(/javascript|ecmascript/i.test(type), `Startup watchdog has wrong content type: ${type}`);
+  const source = await response.text();
+  assertJavaScriptBody(source, 'Startup watchdog');
+  assert(source.includes('SKYCALL_STARTUP_TIMEOUT_MS') && source.includes('skycall-recovery'), 'Startup watchdog recovery logic is missing.');
+  report.checks.startupWatchdog = 'pass';
 }
 
 // The web manifest must describe the expected installed-app experience.
@@ -107,7 +128,7 @@ const report = { origin: base.origin, checks: {} };
   const { response } = await get('/.well-known/assetlinks.json');
   const contentType = response.headers.get('content-type') || '';
   if (response.status === 404 || contentType.includes('text/html')) {
-    report.checks.digitalAssetLinks = 'not-published-yet';
+    throw new Error('Digital Asset Links is not published at the Android origin.');
   } else {
     assert(response.status === 200, `Digital Asset Links returned HTTP ${response.status}`);
     assert(contentType.includes('json'), 'Digital Asset Links endpoint did not return JSON.');
