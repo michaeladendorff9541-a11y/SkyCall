@@ -564,8 +564,8 @@ export default function App() {
   async function verifySignInCode(e) {
     e.preventDefault();
     if (!supabase || authBusy || !authEmailSent) return;
-    const token = authCode.replace(/\\s/g, '');
-    if (!/^\\d{6}$/.test(token)) {
+    const token = authCode.replace(/\s/g, '');
+    if (!/^\d{6}$/.test(token)) {
       setNotice('Enter the six-digit code from your email.');
       return;
     }
