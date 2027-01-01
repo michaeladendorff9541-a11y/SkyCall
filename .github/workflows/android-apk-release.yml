@@ -10,6 +10,9 @@ on:
       - 'android/**'
       - 'scripts/android-release-safety-check.mjs'
       - 'src/Chat.jsx'
+      - 'src/App.jsx'
+      - 'src/main.jsx'
+      - 'index.html'
       - '.github/workflows/android-apk-release.yml'
 
 permissions:
