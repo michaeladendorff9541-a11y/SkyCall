@@ -67,7 +67,7 @@ jobs:
 
       - name: Build and lint unsigned Capacitor release
         working-directory: capacitor/android
-        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleRelease
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebugAndroidTest lintDebug assembleRelease
 
       - name: Verify unsigned Capacitor package identity and version
         shell: bash
@@ -75,6 +75,7 @@ jobs:
           set -euo pipefail
           APK="capacitor/android/app/build/outputs/apk/release/app-release-unsigned.apk"
           test -s "$APK"
+          test -s "capacitor/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
           "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/skycall-unsigned-badging.txt"
           grep -Fq "package: name='app.skycall.mobile'" "$RUNNER_TEMP/skycall-unsigned-badging.txt"
           grep -Fq "application-label:'SkyCall'" "$RUNNER_TEMP/skycall-unsigned-badging.txt"
