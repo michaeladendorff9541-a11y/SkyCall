@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Read-only Capacitor/offline-first readiness audit.
- * This deliberately reports migration blockers; it does not modify project files.
+ * Static checks are an inventory, not a substitute for native builds or device tests.
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,6 +10,7 @@ const read = path => {
   try { return readFileSync(join(process.cwd(), path), 'utf8'); }
   catch { return ''; }
 };
+const has = path => existsSync(join(process.cwd(), path));
 const checks = [];
 const add = (id, status, detail) => checks.push({ id, status, detail });
 
@@ -20,48 +21,95 @@ const main = read('src/main.jsx');
 const app = read('src/App.jsx');
 const supabase = read('src/supabase.js');
 const sw = read('public/sw.js');
-const gradle = read('android/app/build.gradle');
-const activity = read('android/app/src/main/java/app/skycall/mobile/MainActivity.java');
-const manifest = read('android/app/src/main/AndroidManifest.xml');
 const vite = read('vite.config.js');
+const legacyGradle = read('android/app/build.gradle');
+const legacyActivity = read('android/app/src/main/java/app/skycall/mobile/MainActivity.java');
+const legacyConfig = read('android/app/src/main/java/app/skycall/mobile/SkyCallConfig.java');
+const legacyManifest = read('android/app/src/main/AndroidManifest.xml');
+const nativeGradle = read('capacitor/android/app/build.gradle');
+const nativeActivity = read('capacitor/android/app/src/main/java/app/skycall/mobile/MainActivity.java');
+const nativeManifest = read('capacitor/android/app/src/main/AndroidManifest.xml');
+const iosProject = read('capacitor/ios/App/App.xcodeproj/project.pbxproj');
+const iosApp = read('capacitor/ios/App/App/App.swift');
+const iosPackage = read('capacitor/ios/App/CapApp-SPM/Package.swift');
+const nativeIcon = read('capacitor/android/app/src/main/res/drawable/ic_launcher_foreground.xml');
+let capConfig = {};
+try { capConfig = JSON.parse(read('capacitor.config.json')); } catch {}
 
 add('vite-build', pkg.scripts?.build === 'vite build' ? 'PASS' : 'REVIEW',
-  'Vite production build script is present and remains the web baseline.');
-add('capacitor-dependency', pkg.dependencies?.['@capacitor/core'] ? 'PRESENT' : 'BLOCKER',
-  'Capacitor core is not installed; native local packaging has not started.');
-add('capacitor-cli', pkg.devDependencies?.['@capacitor/cli'] ? 'PRESENT' : 'BLOCKER',
-  'Capacitor CLI is not installed.');
-add('capacitor-android', pkg.dependencies?.['@capacitor/android'] ? 'PRESENT' : 'BLOCKER',
-  'Capacitor Android platform is not installed.');
-add('capacitor-ios', pkg.dependencies?.['@capacitor/ios'] ? 'PRESENT' : 'BLOCKER',
-  'Capacitor iOS platform is not installed.');
-add('android-twa', /TrustedWebActivityIntentBuilder|CustomTabsClient/.test(activity) ? 'BLOCKER' : 'CLEAR',
-  'Android launcher currently uses Chrome Custom Tabs / Trusted Web Activity.');
-add('remote-launch-url', /START_URL/.test(activity) && /https?:/.test(read('android/app/src/main/java/app/skycall/mobile/SkyCallConfig.java')) ? 'BLOCKER' : 'REVIEW',
-  'Current Android wrapper is configured around a remote launch URL.');
-add('local-web-assets', /webDir\s*:\s*['"]dist['"]/.test(read('capacitor.config.ts') + read('capacitor.config.json')) ? 'PRESENT' : 'BLOCKER',
-  'No Capacitor config currently declares dist as the bundled web directory.');
-add('offline-shell', /caches\.open|APP_SHELL/.test(sw) ? 'PARTIAL' : 'BLOCKER',
-  'Service worker caches a limited shell; this does not package assets inside the APK.');
+  'The existing Vite production build remains the web/PWA baseline.');
+add('capacitor-core', pkg.dependencies?.['@capacitor/core'] ? 'PASS' : 'BLOCKER',
+  'Capacitor runtime dependency is declared.');
+add('capacitor-cli', pkg.devDependencies?.['@capacitor/cli'] ? 'PASS' : 'BLOCKER',
+  'Capacitor CLI is declared as a development dependency.');
+add('capacitor-platform-packages',
+  pkg.dependencies?.['@capacitor/android'] && pkg.dependencies?.['@capacitor/ios'] ? 'PASS' : 'BLOCKER',
+  'Android and iOS Capacitor platform packages are declared.');
+add('capacitor-config',
+  capConfig.appId === 'app.skycall.mobile' && capConfig.appName === 'SkyCall' &&
+  capConfig.webDir === 'dist' && capConfig.android?.path === 'capacitor/android' &&
+  capConfig.ios?.path === 'capacitor/ios' ? 'PASS' : 'BLOCKER',
+  'Capacitor uses the existing app ID and isolated native project paths so the legacy Android project is preserved.');
+add('native-local-bundle',
+  capConfig.webDir === 'dist' && !capConfig.server?.url ? 'PASS' : 'BLOCKER',
+  'Production native configuration points at the local dist bundle and does not set a remote server URL.');
+add('native-android-project',
+  has('capacitor/android/app/build.gradle') && /extends BridgeActivity/.test(nativeActivity) ? 'PASS' : 'BLOCKER',
+  'A generated Android Capacitor project and BridgeActivity entry point are present.');
+add('native-ios-project',
+  has('capacitor/ios/App/App.xcodeproj/project.pbxproj') && /struct CapacitorApp: App/.test(iosApp) && /\.iOS\(\.v16\)/.test(iosPackage) ? 'PASS' : 'BLOCKER',
+  'A generated iOS project uses Capacitor 9 SwiftUI startup and the iOS 16 deployment baseline.');
+add('legacy-android-twa',
+  /TrustedWebActivityIntentBuilder|CustomTabsClient/.test(legacyActivity) ? 'REVIEW' : 'CLEAR',
+  'The original root android/ TWA project remains preserved until the new native release passes signing and device gates.');
+add('legacy-remote-launch',
+  /START_URL/.test(legacyActivity) && /https?:/.test(legacyConfig) ? 'REVIEW' : 'CLEAR',
+  'The old TWA launcher still opens the hosted Worker; the new Capacitor project is locally bundled and is not yet the production release path.');
+add('pwa-native-lifecycle',
+  /Capacitor\.isNativePlatform\(\)/.test(main) &&
+  /!Capacitor\.isNativePlatform\(\).*serviceWorker/.test(main) &&
+  /Capacitor\.isNativePlatform\(\)/.test(app) ? 'PASS' : 'BLOCKER',
+  'Native app mode is distinguished from PWA mode; service-worker registration and browser install prompts are skipped in native builds.');
+add('offline-shell', /caches\.open|APP_SHELL/.test(sw) ? 'PARTIAL' : 'REVIEW',
+  'The web service worker caches a limited shell; it is not a native offline data store.');
 add('offline-data-layer', /IndexedDB|Dexie|localforage|idb\(/i.test(app + main) ? 'PRESENT' : 'BLOCKER',
-  'No dedicated IndexedDB-backed offline data layer detected in app entry/components.');
+  'A dedicated, account-scoped IndexedDB repository and schema migration layer is still required.');
 add('sync-queue', /outbox|syncQueue|pendingMutations|retryQueue/i.test(app + supabase) ? 'PRESENT' : 'BLOCKER',
-  'No explicit durable mutation outbox detected in primary app/data modules.');
-add('supabase-client', /createClient/.test(supabase) ? 'PRESENT' : 'REVIEW',
-  'Supabase client is configured from Vite environment variables; verify native runtime configuration and session persistence.');
-add('service-worker-registration', /serviceWorker\.register/.test(main) ? 'PRESENT' : 'REVIEW',
-  'Web service worker is registered by the shared entry point; native packaging needs an explicit platform policy.');
-add('vite-base-path', /GITHUB_ACTIONS|VITE_BASE_PATH/.test(vite) ? 'REVIEW' : 'CLEAR',
-  'Vite currently supports GitHub Pages base paths; native build must use root-relative packaged assets.');
-add('android-allow-backup', /allowBackup="false"/.test(manifest) ? 'PASS' : 'REVIEW',
-  'Android backup policy is explicitly disabled; reassess after adding local user data.');
-add('android-build-versioning', /ciBuildNumber/.test(gradle) ? 'REVIEW' : 'PASS',
-  'Android version code/name are CI-derived; release versioning must remain monotonic after migration.');
+  'A durable, idempotent mutation outbox with conflict handling is still required before offline writes.');
+add('supabase-client', /createClient/.test(supabase) ? 'REVIEW' : 'BLOCKER',
+  'Supabase is configured from public Vite environment variables; native auth storage, expiry, logout and account switching still need explicit tests.');
+add('service-worker-policy',
+  /!Capacitor\.isNativePlatform\(\).*serviceWorker/.test(main) ? 'PASS' : 'REVIEW',
+  'The shared entry point must not register the PWA service worker inside Capacitor.');
+add('vite-base-path',
+  pkg.scripts?.['build:native'] === 'vite build --base=/' && /GITHUB_ACTIONS|VITE_BASE_PATH/.test(vite) ? 'PASS' : 'REVIEW',
+  'The native build has an explicit root base path while GitHub Pages retains its /SkyCall/ base.');
+add('android-backup-policy',
+  /allowBackup="false"/.test(nativeManifest) ? 'PASS' : 'BLOCKER',
+  'The new native Android manifest must retain the existing no-backup privacy policy.');
+add('android-versioning',
+  /versionCode\s+1\b/.test(nativeGradle) || !/versionCode/.test(nativeGradle) ? 'BLOCKER' : 'REVIEW',
+  'The generated Android project still needs a monotonic CI version code before it can replace the current release path.');
+add('android-release-signing',
+  /signingConfigs\s*\{[\s\S]*ANDROID_KEYSTORE_PATH/.test(nativeGradle) ? 'PASS' : 'BLOCKER',
+  'The new Android release build must use the existing signing identity without exposing keystore secrets.');
+add('android-brand-icon',
+  /M56,326L274,326/.test(nativeIcon) ? 'PASS' : 'REVIEW',
+  'The new Android adaptive launcher icon should use the established SkyCall mark.');
+add('ios-build-validation',
+  has('capacitor/ios/App/App.xcodeproj/project.pbxproj') ? 'REVIEW' : 'BLOCKER',
+  'The iOS project is generated, but an Xcode 27+ build and simulator/device checks remain outstanding.');
+add('android-build-versioning-legacy',
+  /ciBuildNumber/.test(legacyGradle) ? 'REVIEW' : 'PASS',
+  'The old Android TWA project has CI-derived versioning; the new Capacitor project must preserve monotonic release numbers.');
+add('android-allow-backup-legacy',
+  /allowBackup="false"/.test(legacyManifest) ? 'PASS' : 'REVIEW',
+  'The legacy Android release explicitly disables backup.');
 
 const blockers = checks.filter(x => x.status === 'BLOCKER').length;
 const reviews = checks.filter(x => x.status === 'REVIEW' || x.status === 'PARTIAL').length;
 console.log('SkyCall Capacitor / offline-first readiness audit');
-console.log('Read-only static checks; not a substitute for builds, integration tests, or device tests.\n');
+console.log('Read-only static checks; native build, security and device diagnostics are separate acceptance gates.\n');
 for (const item of checks) console.log(`[${item.status}] ${item.id}: ${item.detail}`);
 console.log(`\nSummary: ${checks.length} checks, ${blockers} blockers, ${reviews} review/partial items.`);
 if (process.argv.includes('--strict') && blockers > 0) process.exitCode = 1;
