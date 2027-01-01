@@ -1,4 +1,4 @@
-const CACHE_NAME = 'skycall-shell-v5';
+const CACHE_NAME = 'skycall-shell-v6';
 const APP_BASE = new URL('./', self.registration.scope).pathname;
 const APP_INDEX = `${APP_BASE}index.html`;
 const APP_SHELL = [
