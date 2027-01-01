@@ -88,11 +88,14 @@ add('android-backup-policy',
   /allowBackup="false"/.test(nativeManifest) ? 'PASS' : 'BLOCKER',
   'The new native Android manifest must retain the existing no-backup privacy policy.');
 add('android-versioning',
-  /versionCode\s+1\b/.test(nativeGradle) || !/versionCode/.test(nativeGradle) ? 'BLOCKER' : 'REVIEW',
+  /versionCode\s+ciVersionCode/.test(nativeGradle) && /ciVersionCode\s*=\s*100000\s*\+\s*ciBuildNumber/.test(nativeGradle) ? 'PASS' : 'BLOCKER',
   'The generated Android project still needs a monotonic CI version code before it can replace the current release path.');
 add('android-release-signing',
-  /signingConfigs\s*\{[\s\S]*ANDROID_KEYSTORE_PATH/.test(nativeGradle) ? 'PASS' : 'BLOCKER',
+  /signingConfigs\s*\{/.test(nativeGradle) && /ANDROID_KEYSTORE_PATH/.test(nativeGradle) && /signingConfig\s+signingConfigs\.release/.test(nativeGradle) ? 'PASS' : 'BLOCKER',
   'The new Android release build must use the existing signing identity without exposing keystore secrets.');
+add('ios-build-versioning',
+  /CURRENT_PROJECT_VERSION = 100001;/.test(iosProject) ? 'PASS' : 'BLOCKER',
+  'The generated iOS project has a non-zero build-number baseline; release CI must override it with a monotonic build number.');
 add('android-brand-icon',
   /M56,326L274,326/.test(nativeIcon) ? 'PASS' : 'REVIEW',
   'The new Android adaptive launcher icon should use the established SkyCall mark.');
