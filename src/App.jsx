@@ -94,6 +94,11 @@ export default function App() {
   const [heartNotice,setHeartNotice] = useState('');
   const [updateAnnouncementOpen,setUpdateAnnouncementOpen] = useState(false);
   const [updateBusy,setUpdateBusy] = useState(false);
+  const [showAppManager,setShowAppManager] = useState(false);
+  const [updateAvailable,setUpdateAvailable] = useState(false);
+  const [installAvailable,setInstallAvailable] = useState(false);
+  const [isInstalled,setIsInstalled] = useState(() => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true);
+  const [updateStatus,setUpdateStatus] = useState('');
   const [showChat,setShowChat] = useState(false);
   const [showAbout,setShowAbout] = useState(false);
   const [profile,setProfile] = useState({display_name:'',status:'',avatar_path:null,avatar_url:''});
@@ -104,6 +109,20 @@ export default function App() {
   const [profilePreview,setProfilePreview] = useState('');
   const [profileBusy,setProfileBusy] = useState(false);
   const profilePhotoRef = useRef(null);
+
+  useEffect(() => {
+    const onUpdate = () => { setUpdateAvailable(true); setUpdateStatus('A new version is ready to install.'); };
+    const onInstallPrompt = () => setInstallAvailable(true);
+    const onInstalled = () => { setIsInstalled(true); setInstallAvailable(false); setUpdateStatus('SkyCall has been added to your home screen.'); };
+    window.addEventListener('skycall-update-available', onUpdate);
+    window.addEventListener('skycall-install-available', onInstallPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('skycall-update-available', onUpdate);
+      window.removeEventListener('skycall-install-available', onInstallPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
 
   function changeCountry(event) {
     const selected = event.target.value;
@@ -222,15 +241,42 @@ export default function App() {
   async function updateApp() {
     if (updateBusy) return;
     setUpdateBusy(true);
+    setUpdateStatus('Checking for updates…');
     try {
-      if ('serviceWorker' in navigator) {
-        const registration = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
-        if (registration) await registration.update();
+      if (!('serviceWorker' in navigator)) {
+        setUpdateStatus('Automatic updates are not supported in this browser. Refresh the website to check manually.');
+        return;
       }
-      window.location.reload();
+      const registration = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
+      if (!registration) {
+        setUpdateStatus('Update service is not ready yet. Refresh the website and try again.');
+        return;
+      }
+      await registration.update();
+      if (registration.waiting) {
+        registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+        setUpdateStatus('Installing the update… SkyCall will reload automatically.');
+        return;
+      }
+      if (registration.installing) {
+        setUpdateStatus('A new version is downloading. Keep SkyCall open briefly; it will refresh when ready.');
+        return;
+      }
+      setUpdateAvailable(false);
+      setUpdateStatus('SkyCall is up to date.');
     } catch (error) {
-      setNotice('Could not check for an update. Please refresh the page and try again.');
+      setUpdateStatus('Could not check for an update. Check your connection and try again.');
+    } finally {
       setUpdateBusy(false);
+    }
+  }
+
+  async function installApp() {
+    if (typeof window.__skycallInstallApp === 'function') {
+      const result = await window.__skycallInstallApp();
+      if (result === 'unavailable') setUpdateStatus('Use your browser menu and choose “Add to Home screen” to install SkyCall.');
+    } else {
+      setUpdateStatus('Open SkyCall in your browser menu and choose “Add to Home screen”.');
     }
   }
 
@@ -584,7 +630,7 @@ export default function App() {
   if (!session) return <main className="auth-shell"><div className="auth-card"><Brand/><p className="eyebrow">A SHARED LITTLE SPACE</p><h1>{mode==='signin'?'Welcome back':'Make it yours'}</h1><p className="muted">A little place for all I want.</p><form onSubmit={authenticate} className="stack"><label>Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength="6" value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 6 characters"/></label><button className="primary" disabled={authBusy}>{authBusy?<LoaderCircle className="spin"/>:null}{mode==='signin'?'Sign in':'Create account'}</button></form><p className="switch">{mode==='signin'?'New to SkyCall?':'Already have an account?'} <button className="text-button" onClick={()=>{setMode(mode==='signin'?'signup':'signin');setNotice('');}}>{mode==='signin'?'Create an account':'Sign in'}</button></p>{notice&&<p className="notice">{notice}</p>}<p className="fine">Private by design · Made to be shared <span>·</span> A Smitten project <span>·</span> v{APP_VERSION} <span>·</span> <button type="button" className="text-button about-text-link" onClick={()=>setShowAbout(true)}>About SkyCall</button></p></div></main>;
 
   return <div className="app-shell">
-    <header className="topbar"><Brand/><div className="top-actions"><button className="chat-open-button" onClick={()=>setShowChat(true)} aria-label="Open SkyCall Chat"><MessageCircle size={17}/><span>Chat</span></button><button className="guide-button" onClick={showGuide} aria-label="Show SkyCall guide"><CircleHelp size={17}/><span>Guide</span></button><label className="country-picker"><span className="sr-only">Your country and currency</span><select aria-label="Your country and currency" value={country} onChange={changeCountry}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><button className="update-app-button" onClick={updateApp} disabled={updateBusy} title="Check for and load the latest SkyCall version"><RefreshCw size={15} className={updateBusy?'spin':''}/><span>{updateBusy?'Checking…':'Update app'}</span></button><button className="profile-trigger" onClick={()=>setProfileOpen(true)} aria-label="Open your profile"><span className="profile-trigger-avatar">{profile.avatar_url?<img src={profile.avatar_url} alt=""/>:<Users size={17}/>}</span><span>{profile.display_name||session.user.email?.split('@')[0]||'Your profile'}</span></button><button className="icon-button" title="Sign out" onClick={()=>supabase.auth.signOut()}><LogOut size={18}/></button></div></header>
+    <header className="topbar"><Brand/><div className="top-actions"><button className="chat-open-button" onClick={()=>setShowChat(true)} aria-label="Open SkyCall Chat"><MessageCircle size={17}/><span>Chat</span></button><button className="guide-button" onClick={showGuide} aria-label="Show SkyCall guide"><CircleHelp size={17}/><span>Guide</span></button><label className="country-picker"><span className="sr-only">Your country and currency</span><select aria-label="Your country and currency" value={country} onChange={changeCountry}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><button className="update-app-button" onClick={()=>setShowAppManager(true)} title="Installation and app updates"><RefreshCw size={15}/><span>App &amp; updates</span>{updateAvailable&&<i className="app-update-dot" aria-label="Update available"/>}</button><button className="profile-trigger" onClick={()=>setProfileOpen(true)} aria-label="Open your profile"><span className="profile-trigger-avatar">{profile.avatar_url?<img src={profile.avatar_url} alt=""/>:<Users size={17}/>}</span><span>{profile.display_name||session.user.email?.split('@')[0]||'Your profile'}</span></button><button className="icon-button" title="Sign out" onClick={()=>supabase.auth.signOut()}><LogOut size={18}/></button></div></header>
     <main className="main-content">
       <section className="welcome"><div><p className="eyebrow">YOUR SHARED SPACE</p><h1>{wishlist?.name||'Our Wishlist'}<Heart className="heading-heart" size={25}/></h1><p className="muted">A little place for all I want.</p></div><button className="invite-button" onClick={makeInvite} disabled={inviteBusy}><Users size={17}/> {inviteBusy?'Creating…':'Invite someone'}</button></section>
       {updateAnnouncementOpen&&<section className="update-announcement" role="status" aria-label="SkyCall update announcement"><div className="update-announcement-icon"><Heart size={19}/></div><div className="update-announcement-copy"><p className="eyebrow">A LITTLE SKYCall UPDATE</p><h2>SkyCall Hearts have arrived!</h2><p>Discover collectible love notes, send hearts to wishlist collaborators, and enjoy a few improvements to shared wishlists.</p></div><button className="icon-button" onClick={dismissUpdateAnnouncement} aria-label="Dismiss update announcement"><X size={18}/></button></section>}
@@ -629,6 +675,7 @@ export default function App() {
       <section className="join-panel"><div><p className="eyebrow">ALREADY HAVE AN INVITE?</p><h3>Join your shared wishlist</h3><p className="muted">Enter the code shared with you to see the same list.</p></div><form onSubmit={joinShared}><input value={invite} onChange={e=>setInvite(e.target.value)} placeholder="Invite code" required/><button className="secondary" disabled={inviteBusy}>{inviteBusy?'Joining…':'Join wishlist'}</button></form></section>
       <footer>SkyCall <span>·</span> A little place for all I want. <span>·</span> <small className="app-version">v{APP_VERSION}</small> <span>·</span> <small className="company-attribution">A project by Smitten (working business name)</small> <span>·</span> <button type="button" className="text-button about-footer-link" onClick={()=>setShowAbout(true)}>About</button></footer>
     </main>
+    {showAppManager&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowAppManager(false)}}><section className="modal app-manager-modal" role="dialog" aria-modal="true" aria-labelledby="app-manager-title"><div className="modal-head"><div><p className="eyebrow">SKYCALL SETTINGS</p><h2 id="app-manager-title">App &amp; updates</h2></div><button className="icon-button" onClick={()=>setShowAppManager(false)} aria-label="Close app settings"><X size={18}/></button></div><div className="app-manager-section"><div className="app-manager-row"><div><strong>Installed version</strong><span>SkyCall v{APP_VERSION}</span></div><span className="app-manager-status">{isInstalled?'Installed':'Browser version'}</span></div><div className="app-manager-row"><div><strong>Updates</strong><span>{updateAvailable?'A newer version is ready.':'Check for the latest SkyCall version.'}</span></div><button className="primary" type="button" onClick={updateApp} disabled={updateBusy}>{updateBusy?'Checking…':updateAvailable?'Install update':'Check now'}</button></div>{updateStatus&&<p className="notice" role="status">{updateStatus}</p>}</div><div className="app-manager-section"><h3>Install SkyCall</h3>{isInstalled?<p className="muted">SkyCall is already installed on this device. Open it from your home screen for the app experience.</p>:<><p className="muted">Install SkyCall on your phone for quick access from your home screen.</p>{installAvailable?<button className="primary" type="button" onClick={installApp}>Install SkyCall</button>:<div className="install-help"><strong>Android · Chrome</strong><p>Open the Chrome menu (⋮), then choose “Install app” or “Add to Home screen”.</p><strong>iPhone · Safari</strong><p>Tap Share, then choose “Add to Home Screen”. Open SkyCall from the new icon.</p></div>}</>}</div><p className="app-manager-footnote">Your account and cloud-saved wishlist data stay in your account during app updates. Keep SkyCall open while an update installs.</p></section></div>}
     {showAbout&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowAbout(false)}}><section className="modal about-modal" role="dialog" aria-modal="true" aria-labelledby="about-title"><div className="modal-head"><div><p className="eyebrow">A LITTLE ABOUT THIS SPACE</p><h2 id="about-title">About SkyCall</h2></div><button className="icon-button" onClick={()=>setShowAbout(false)} aria-label="Close about SkyCall"><X size={18}/></button></div><p className="about-intro">SkyCall is a small shared space for wishlists, thoughtful finds, and little things worth sharing.</p><div className="about-credit"><p className="eyebrow">INTRO SOUND</p><h3>Royal Natal National Park dawn chorus</h3><p>Recorded by David Watts and provided by the British Library digital collections. The recording is shared under the Creative Commons Attribution 4.0 International licence (CC BY 4.0). SkyCall uses a short edited excerpt with a gentle fade-in and fade-out.</p><p><a href="https://commons.wikimedia.org/wiki/File:Royal_Natal_National_Park_dawn_chorus_(W1CDR0001146_BD3).ogg" target="_blank" rel="noreferrer">Original recording and source details</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0 licence</a></p></div><p className="about-version">SkyCall v{APP_VERSION} · A project by Smitten (working business name)</p></section></div>}
     {profileOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setProfileOpen(false)}}><section className="modal profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-title"><div className="modal-head"><div><p className="eyebrow">YOUR SKYCall IDENTITY</p><h2 id="profile-title">Your profile</h2></div><button className="icon-button" onClick={()=>setProfileOpen(false)} aria-label="Close profile"><X size={18}/></button></div><form onSubmit={saveProfile} className="profile-form"><div className="profile-photo-row"><div className="profile-photo-large">{profilePreview?<img src={profilePreview} alt="Selected profile preview"/>:profile.avatar_url&&!profilePhoto?<img src={profile.avatar_url} alt="Your current profile picture"/>:<Users size={34}/>}</div><div><label className="secondary profile-photo-button"><Camera size={15}/> Choose profile picture<input ref={profilePhotoRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseProfilePhoto}/></label><small>JPG, PNG or WebP · maximum 3 MB</small>{profilePhoto&&<button type="button" className="text-button" onClick={()=>{setProfilePhoto(null);if(profilePhotoRef.current)profilePhotoRef.current.value='';}}>Cancel new photo</button>}</div></div><label>Display name<input value={profileName} onChange={e=>setProfileName(e.target.value)} maxLength={40} placeholder="What should people call you?"/></label><label>Status message<textarea value={profileStatus} onChange={e=>setProfileStatus(e.target.value)} maxLength={100} rows={3} placeholder="A little note about what you're up to…"/></label><p className="profile-hint">Your name, status and profile picture are visible only to your accepted SkyCall connections and people who share your wishlist. Profile photos are stored in private storage.</p><div className="form-footer"><button type="button" className="secondary" onClick={()=>setProfileOpen(false)}>Cancel</button><button className="primary" disabled={profileBusy}>{profileBusy?'Saving…':'Save profile'}</button></div></form></section></div>}
     {showChat&&<Chat session={session} onClose={()=>setShowChat(false)}/>}
