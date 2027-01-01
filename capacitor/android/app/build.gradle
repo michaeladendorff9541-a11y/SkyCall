@@ -1,7 +1,7 @@
 apply plugin: 'com.android.application'
 
 def ciBuildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
-def ciVersionCode = 100000 + ciBuildNumber
+def ciVersionCode = 200000 + ciBuildNumber
 def ciVersionName = "1.0.${ciBuildNumber}"
 def releaseStorePath = System.getenv('ANDROID_KEYSTORE_PATH')
 def releaseStorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
