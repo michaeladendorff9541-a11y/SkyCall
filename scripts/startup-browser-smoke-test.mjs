@@ -31,13 +31,22 @@ try {
   // Normal cold start: the React entry must execute and leave the splash screen.
   const normal = await browser.newPage({ serviceWorkers: 'block' });
   const runtimeErrors = [];
+  const failedRequests = [];
+  const badResponses = [];
   normal.on('pageerror', error => runtimeErrors.push(error.message));
+  normal.on('requestfailed', request => failedRequests.push(request.url() + ': ' + (request.failure()?.errorText || 'request failed')));
+  normal.on('response', response => { if (response.status() >= 400) badResponses.push(response.status() + ' ' + response.url()); });
   normal.on('console', message => {
     if (message.type() === 'error') runtimeErrors.push(message.text());
   });
   const response = await normal.goto(origin, { waitUntil: 'domcontentloaded', timeout: 30000 });
   if (!response || response.status() !== 200) throw new Error('Cold start returned no successful HTML response.');
-  await normal.waitForFunction(() => document.documentElement.dataset.skycallBooted === 'true', { timeout: 15000 });
+  try {
+    await normal.waitForFunction(() => document.documentElement.dataset.skycallBooted === 'true', null, { timeout: 15000 });
+  } catch (error) {
+    const state = await normal.evaluate(() => ({ url: location.href, html: document.documentElement.outerHTML.slice(0, 5000) }));
+    throw new Error('React entry did not mark startup complete. ' + JSON.stringify({ runtimeErrors, failedRequests, badResponses, state, error: error.message }));
+  }
   await normal.waitForTimeout(6500);
   const normalState = await normal.evaluate(() => ({
     booted: document.documentElement.dataset.skycallBooted === 'true',
