@@ -18,7 +18,8 @@
     "cap:add:ios": "npm run build:native && cap add ios",
     "cap:sync:android": "npm run build:native && cap sync android",
     "cap:sync:ios": "npm run build:native && cap sync ios",
-    "cap:sync:all": "npm run build:native && cap sync"
+    "cap:sync:all": "npm run build:native && cap sync",
+    "cap:version": "cap --version"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
