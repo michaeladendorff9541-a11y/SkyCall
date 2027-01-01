@@ -5,6 +5,13 @@ on:
     branches: [main]
     paths:
       - 'android/**'
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.js'
+      - 'wrangler.jsonc'
       - 'scripts/android-release-safety-check.mjs'
       - 'src/Chat.jsx'
       - 'src/App.jsx'
