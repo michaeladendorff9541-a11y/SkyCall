@@ -16,7 +16,7 @@ The shared Supabase project has a dedicated `is_temporary` marker. Authenticated
 - Only rows with `is_temporary = true` are exposed through client policies. Historical rows remain hidden.
 - This mode is for feature testing, not a substitute for E2EE. Remove or migrate it only after a deliberate release decision.
 
-## Approved architecture
+## Candidate architecture (not approved for implementation)
 
 - Supabase remains the identity and product-data system for SkyCall accounts, wishlist collaboration, SkyCall Hearts, and connection requests.
 - Matrix is the dedicated messaging transport and room/event store.
@@ -25,6 +25,25 @@ The shared Supabase project has a dedicated `is_temporary` marker. Authenticated
 - Direct and group conversations are Matrix rooms with encryption enabled before any member can send a message.
 - Device verification must be available to users, and unverified/new devices must be clearly identified.
 - The server stores encrypted event payloads. Some room, device, timing, and membership metadata may remain visible.
+
+## Protocol feasibility review — 2027-01-01
+
+The Matrix JavaScript SDK is a credible browser-capable candidate: its maintained documentation describes E2EE through Rust WebAssembly bindings, IndexedDB-backed browser crypto storage, and secret-storage bootstrap/recovery. The same documentation warns that the crypto stack is not thread-safe and that multiple MatrixClient instances sharing one IndexedDB crypto store can cause corruption and decryption failures. SkyCall would therefore need a strict single-client lifecycle and careful storage ownership.
+
+Official references:
+- Matrix JavaScript SDK E2EE guide: https://matrix-org.github.io/matrix-js-sdk/
+- Matrix SDK source and current implementation: https://github.com/matrix-org/matrix-js-sdk
+- Matrix Crypto API secret storage callbacks: https://matrix-org.github.io/matrix-js-sdk/interfaces/crypto-api.CryptoCallbacks.html
+
+The older `signalapp/libsignal-protocol-javascript` repository is archived and explicitly unmaintained. The current `signalapp/libsignal` repository says its TypeScript API is intended for official Signal clients and that use outside Signal is unsupported. SkyCall must not adopt the archived JavaScript package or assume the current Signal library is a supported browser SDK.
+
+Official references:
+- Archived JavaScript implementation: https://github.com/signalapp/libsignal-protocol-javascript
+- Current libsignal project and support statement: https://github.com/signalapp/libsignal
+
+**Decision at this stage:** Matrix SDK remains the leading candidate for a browser/PWA client, not an approved production choice. The required homeserver is the unresolved infrastructure blocker. SkyCall's existing GitHub Pages site, static Cloudflare Worker, and Supabase project are not a Matrix homeserver. A public third-party homeserver would introduce an external operator, account/registration dependencies, metadata exposure, service terms, and availability outside SkyCall's control. Self-hosting requires an always-available server, operations, updates, abuse controls, backups, and monitoring. No zero-cost option has yet been verified as suitable for production privacy, reliability, and ongoing operation.
+
+Until a suitable no-additional-cost homeserver arrangement and provisioning design are proven, do not install the Matrix SDK in production code, create user accounts on a third-party server, or change the current chat transport. A library dependency alone would not provide E2EE.
 
 ## Required infrastructure (not yet provisioned)
 
