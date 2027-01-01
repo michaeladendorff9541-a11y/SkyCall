@@ -161,40 +161,6 @@ select {
   }
 }
 
-/* Landscape phones: keep dialogs and chat within the visible browser area. */
-@media (orientation: landscape) and (max-height: 520px) {
-  .auth-shell {
-    align-items: start;
-    padding-top: max(12px, env(safe-area-inset-top, 0px));
-    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
-  }
-
-  .auth-card {
-    margin-block: 8px;
-  }
-
-  .modal-backdrop {
-    align-items: start;
-  }
-
-  .modal,
-  .profile-modal,
-  .about-modal {
-    max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-    overflow-y: auto;
-  }
-
-  .chat-overlay {
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-
-  .chat-window {
-    height: 100dvh;
-    max-height: 100dvh;
-  }
-}
-
 /* Respect phones with display cut-outs and home-indicator areas. */
 @supports (padding: max(0px, env(safe-area-inset-left))) {
   .topbar {
@@ -205,4 +171,41 @@ select {
   .main-content {
     padding-bottom: max(20px, env(safe-area-inset-bottom));
   }
+}
+
+
+/* Portrait-first presentation. Installed PWAs also request portrait orientation
+   through the web app manifest; browsers may ignore that preference. */
+@media (orientation: landscape) {
+  #root {
+    width: min(100%, 520px);
+    max-width: 520px;
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin-inline: auto;
+    box-shadow: 0 0 36px rgba(56, 53, 47, 0.08);
+  }
+}
+
+/* Static interface copy is not selectable or editable. Form controls remain usable. */
+html,
+body,
+#root,
+#root * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+[contenteditable="true"] {
+  -webkit-user-modify: read-only;
+  user-modify: read-only;
 }
