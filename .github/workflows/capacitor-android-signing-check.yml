@@ -131,15 +131,17 @@ jobs:
           set -euo pipefail
           APK="capacitor/android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          sha256sum "$APK" > "$APK.sha256"
+          PUBLIC_APK="capacitor/android/app/build/outputs/apk/release/SkyCall-Android-Test.apk"
+          cp "$APK" "$PUBLIC_APK"
+          sha256sum "$PUBLIC_APK" > "$PUBLIC_APK.sha256"
 
       - name: Upload certificate-verified Capacitor release APK
         uses: actions/upload-artifact@v7
         with:
           name: skycall-capacitor-android-release-apk
           path: |
-            capacitor/android/app/build/outputs/apk/release/app-release.apk
-            capacitor/android/app/build/outputs/apk/release/app-release.apk.sha256
+            capacitor/android/app/build/outputs/apk/release/SkyCall-Android-Test.apk
+            capacitor/android/app/build/outputs/apk/release/SkyCall-Android-Test.apk.sha256
           if-no-files-found: error
           retention-days: 30
 
