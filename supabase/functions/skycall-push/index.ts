@@ -123,7 +123,7 @@ Deno.serve(async (req: Request) => {
       await webpush.sendNotification({
         endpoint: row.endpoint,
         keys: { p256dh: row.p256dh, auth: row.auth },
-      }, payload);
+      }, payload, { TTL: 86400, urgency: "normal" });
       sent += 1;
     } catch (error) {
       failed += 1;
