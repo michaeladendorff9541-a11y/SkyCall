@@ -201,3 +201,14 @@ These branches were created from different historical main commits. Do not merge
 - [ ] Inspect deployment and Android release workflows, including the existing TWA signing/update chain.
 - [ ] Confirm the PWA multi-manifest/service-worker design against current Android Chrome and iOS Safari constraints before implementing it.
 
+
+
+### Mobile packaging clarification (verified against repository and latest release workflow)
+
+- The repository contains **two Android projects**: the legacy `android/` TWA wrapper and the newer `capacitor/android/` native Capacitor project.
+- The currently configured release workflow `.github/workflows/android-apk-release.yml` builds and publishes the **Capacitor Android APK** from `capacitor/android/`. The latest observed run (2027-01-01, run ID 53148507412) completed both validation and release jobs successfully.
+- That run verified the package ID and the established signing certificate fingerprint `0015ff27096a777fe9a2e2c1dd1cbf59f9cb56d9517f7f4cbcb0bd8cf4c06166`, then uploaded the APK to the existing `skycall-android-test` release.
+- The root `android/README.md` still describes the legacy TWA release and is now stale relative to the latest Capacitor release workflow. This documentation mismatch must be corrected in a dedicated mobile/release documentation task, without changing package ID, signing key or release behaviour.
+- A Capacitor iOS project scaffold also exists at `capacitor/ios/`. Its presence is not evidence of a successful iOS build, signing, TestFlight submission or physical-device test. iOS build validation requires macOS/Xcode; no such validation was established by the Android workflow.
+- CI success proves build/signature checks only. It does not prove real-device installation, update, login, notification, audio, camera or call behaviour.
+
