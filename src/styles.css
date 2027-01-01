@@ -1382,3 +1382,33 @@ body {
 .main-content footer .company-attribution{font-size:10px;font-weight:400;color:#a49a8d;letter-spacing:0}
 
 .app-version{font-size:10px;color:#a49a8d;font-weight:500;letter-spacing:.02em}
+
+
+/* Minimal outline collectibles — no textured objects or individual cards */
+.hearts-panel{background:transparent;border:0;border-radius:0;box-shadow:none;padding:12px 0;margin:26px 0 30px}
+.hearts-heading{margin-bottom:22px}
+.hearts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:25px 18px}
+.heart-item{display:flex;min-width:0;flex-direction:column;align-items:center;gap:7px;padding:10px 8px 12px;border:0;border-radius:0;background:transparent;box-shadow:none;text-align:center}
+.heart-mark{display:block;width:48px;height:48px;margin:2px auto 5px;stroke:currentColor;filter:none}
+.heart-item strong{color:#51463b;font:600 14px/1.35 Georgia,serif}
+.heart-rarity{color:#9a8e82;font-size:9px;letter-spacing:.12em;text-transform:uppercase}
+.heart-love-note{max-width:190px;margin:3px auto 5px;color:#81766e;font:italic 12px/1.65 Georgia,serif}
+.heart-gift-controls{display:grid;width:100%;max-width:190px;gap:7px;margin-top:8px}
+.heart-gift-controls select{width:100%;min-width:0;padding:8px;border:1px solid #e7ded5;border-radius:9px;background:transparent;color:#665c52;font-size:11px}
+.heart-gift-controls .soft-button{width:100%;font-size:11px}
+.incoming-hearts{margin:12px 0 20px;padding:14px 0;border-radius:0;background:transparent;border-top:1px solid #eee5dc;border-bottom:1px solid #eee5dc}
+.incoming-hearts h3{margin:0 0 9px;color:#65574d;font:600 15px Georgia,serif}
+.incoming-heart{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #f0eae3}
+.incoming-heart .heart-mark{flex:none;width:34px;height:34px;margin:0}
+.incoming-heart div{display:grid;flex:1;min-width:0;gap:4px}
+.incoming-heart strong{color:#51463b;font-size:12px}
+.incoming-love-note{color:#81766e;font:italic 12px/1.5 Georgia,serif}
+.hearts-empty{margin:12px 0;padding:10px 0;border-radius:0;background:transparent;color:#81766e;font-size:13px;line-height:1.7}
+@media(max-width:560px){
+ .hearts-panel{padding:10px 0;border-radius:0}
+ .hearts-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 10px}
+ .heart-item{padding:8px 5px}
+ .heart-mark{width:44px;height:44px}
+ .incoming-heart{flex-wrap:wrap}
+ .incoming-heart div{min-width:calc(100% - 50px)}
+}
