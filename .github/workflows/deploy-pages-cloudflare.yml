@@ -88,13 +88,13 @@ jobs:
         id: cloudflare
         shell: bash
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_PAGES_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
         run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+          if [ -n "$CLOUDFLARE_PAGES_API_TOKEN" ]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Cloudflare Pages deployment was not run because CLOUDFLARE_API_TOKEN is not configured."
+            echo "::notice::Cloudflare Pages deployment was not run because CLOUDFLARE_PAGES_API_TOKEN is not configured."
             exit 1
           fi
 
@@ -102,7 +102,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: cloudflare/wrangler-action@v4
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          apiToken: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
           accountId: bb893efcd3cad21784515927b34d52c8
           wranglerVersion: "4"
           command: pages deploy dist --project-name skycall --branch main
