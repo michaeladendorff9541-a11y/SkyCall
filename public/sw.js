@@ -7,6 +7,7 @@ const APP_SHELL = [
   `${APP_BASE}manifest.webmanifest`,
   `${APP_BASE}icons/icon-512.png`,
   `${APP_BASE}audio/skycall-intro-birds.ogg`,
+  `${APP_BASE}startup-watchdog.js`,
 ];
 
 self.addEventListener('install', event => {
