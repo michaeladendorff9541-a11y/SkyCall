@@ -7,7 +7,7 @@
 
     // A stale installed service worker can keep serving an obsolete or broken
     // app shell. On the first failed boot, clear only SkyCall's own shell
-    // caches, unregister this origin's worker, and retry once from the network.
+    // caches, unregister only this app's worker, and retry once from the network.
     let alreadyRecovered = new URL(window.location.href).searchParams.has('skycall-recovery');
     try {
       alreadyRecovered = alreadyRecovered || window.sessionStorage.getItem(RECOVERY_KEY) === 'done';
