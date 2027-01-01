@@ -19,9 +19,9 @@ async function get(path) {
   return { response, url };
 }
 
-function assertJavaScriptBody(body, label) {
+    if (/\.js(?:\?|$)/i.test(asset)) assertJavaScriptBody(body, 'Production JavaScript asset ' + asset);
   assert(typeof body === 'string' && body.trim().length > 0, `${label} is empty.`);
-  assert(!/^\\s*(?:<!doctype\\s+html|<html)\\b/i.test(body), `${label} returned HTML instead of JavaScript.`);
+  assert(!/^\s*(?:<!doctype\s+html|<html)\b/i.test(body), label + ' returned HTML instead of JavaScript.');
 }
 
 function getAssetPaths(html) {
@@ -63,7 +63,7 @@ const report = { origin: base.origin, checks: {} };
   assert((response.headers.get('content-type') || '').includes('text/html'), 'Root did not return HTML.');
   assert(/SkyCall/i.test(html), 'Root HTML does not identify SkyCall.');
   assert(/type=[\"']module[\"'][^>]*src=|src=[\"'][^\"']+[\"'][^>]*type=[\"']module[\"']/i.test(html), 'Production HTML has no module entry point.');
-  assert(/startup-watchdog\\.js/.test(html), 'Production HTML does not load the startup watchdog.');
+  assert(/startup-watchdog\.js/.test(html), 'Production HTML does not load the startup watchdog.');
   assert(!/src=["'][^"']*\/src\/main\.jsx/i.test(html), 'Production HTML points to unbundled React source.');
   const assets = getAssetPaths(html);
   assert(assets.some(path => /\.js(?:\?|$)/i.test(path)), 'Production HTML has no JavaScript bundle under /assets/.');
@@ -75,7 +75,7 @@ const report = { origin: base.origin, checks: {} };
     if (/\.js(?:\?|$)/i.test(asset)) assert(/javascript|ecmascript/i.test(type), `JavaScript asset has wrong content type: ${type}`);
     if (/\.css(?:\?|$)/i.test(asset)) assert(type.includes('text/css'), `CSS asset has wrong content type: ${type}`);
     const body = await assetResponse.text();
-    if (/\\.js(?:\\?|$)/i.test(asset)) assertJavaScriptBody(body, `Production JavaScript asset ${asset}`);
+    if (/\.js(?:\?|$)/i.test(asset)) assertJavaScriptBody(body, 'Production JavaScript asset ' + asset);
     else assert(body.trim().length > 0, `Production asset is empty: ${asset}`);
   }
   report.checks.rootAppAndBundles = `pass (${assets.length} assets fetched)`;
