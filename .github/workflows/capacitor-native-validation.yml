@@ -14,6 +14,8 @@ on:
       - 'index.html'
       - 'vite.config.js'
       - '.gitignore'
+      - 'capacitor/android/**'
+      - 'capacitor/ios/**'
 
 permissions:
   contents: write
@@ -163,7 +165,9 @@ jobs:
 
       - name: Build and lint native Android debug and release variants
         working-directory: capacitor/android
-        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug assembleRelease
+        run: |
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease
+          ./gradlew --no-daemon lintDebug --stacktrace
 
       - name: Verify native APK identity and signatures
         shell: bash
