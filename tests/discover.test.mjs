@@ -42,6 +42,11 @@ test('accepts secure HTTPS links and rejects insecure or malformed links', () =>
   assert.ok(validateDiscoverItem({ title: 'Example', source_url: 'not a url' }).errors.source_url);
 });
 
+test('rejects impossible calendar dates and URLs containing embedded credentials', () => {
+  assert.ok(validateDiscoverItem({ title: 'Example', release_date: '2027-02-29' }).errors.release_date);
+  assert.ok(validateDiscoverItem({ title: 'Example', source_url: 'https://user:password@example.com/item' }).errors.source_url);
+});
+
 test('filters saved items by category and case-insensitive text', () => {
   const items = [
     { title: 'Dune Messiah', item_type: 'movie', description: 'Science fiction' },
