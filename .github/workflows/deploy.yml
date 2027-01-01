@@ -29,6 +29,16 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Validate required Supabase build configuration
+        shell: bash
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          test -n "$VITE_SUPABASE_URL"
+          test -n "$VITE_SUPABASE_ANON_KEY"
+          case "$VITE_SUPABASE_URL" in https://*.supabase.co) ;; *) echo "Supabase URL must use the expected HTTPS project origin."; exit 1 ;; esac
+
       - name: Build app
         run: npm run build
         env:
