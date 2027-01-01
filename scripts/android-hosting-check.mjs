@@ -34,8 +34,17 @@ const report = { origin: base.origin, checks: {} };
 
 // Validate the generated build itself when this workflow has built it.
 {
+  let buildAvailable = true;
   try {
     await access(join(buildDir, 'index.html'));
+  } catch (error) {
+    if (error.code === 'ENOENT') buildAvailable = false;
+    else throw error;
+  }
+
+  if (!buildAvailable) {
+    report.checks.localBuildAssets = 'skipped (this workflow does not create a local build)';
+  } else {
     const html = await readFile(join(buildDir, 'index.html'), 'utf8');
     assert(/SkyCall/i.test(html), 'Built index.html does not identify SkyCall.');
     assert(!/src=["'][^"']*\/src\/main\.jsx/i.test(html), 'Built HTML still points to the unbundled React source.');
@@ -46,12 +55,10 @@ const report = { origin: base.origin, checks: {} };
       const pathname = new URL(asset, 'https://build.invalid').pathname;
       const relative = pathname.slice(pathname.lastIndexOf('/assets/') + 1);
       const bytes = await readFile(join(buildDir, relative));
-      assert(bytes.length > 0, `Built asset is empty: ${asset}`);
+      assert(bytes.length > 0, 'Built asset is empty: ' + asset);
+      if (/\.js(?:\?|$)/i.test(asset)) assertJavaScriptBody(bytes.toString('utf8'), 'Built JavaScript asset ' + asset);
     }
-    report.checks.localBuildAssets = `pass (${assets.length} assets)`;
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-    report.checks.localBuildAssets = 'skipped (this workflow does not create a local build)';
+    report.checks.localBuildAssets = 'pass (' + assets.length + ' assets)';
   }
 }
 
