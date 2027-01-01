@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, MessageCircle, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp, Store, Camera, RefreshCw, Sun, House, Infinity as InfinityIcon, Sparkles, Star, Compass, Flower2, HandHeart, Sunrise, Orbit } from 'lucide-react';
+import { Heart, MessageCircle, Plus, Search, LogOut, MapPin, Image as ImageIcon, Check, Trash2, ExternalLink, X, ShoppingBag, Users, Pencil, LoaderCircle, CircleHelp, Store, Camera, RefreshCw, Bell, BellOff, Sun, House, Infinity as InfinityIcon, Sparkles, Star, Compass, Flower2, HandHeart, Sunrise, Orbit } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
 import Chat from './Chat';
 import { APP_VERSION } from './version';
@@ -46,6 +46,13 @@ const collectibleIconByName = {
   'Favourite Wonder': Flower2, 'Home in You': House, 'My Heart Finds You': Heart,
   'One Feeling': InfinityIcon,
 };
+function urlBase64ToUint8Array(value) {
+  const padding = '='.repeat((4 - value.length % 4) % 4);
+  const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = window.atob(base64);
+  return Uint8Array.from(raw, char => char.charCodeAt(0));
+}
+
 function HeartMark({ name, color, size = 48 }) {
   const Mark = collectibleIconByName[name] || Heart;
   return <Mark className="heart-mark" aria-hidden="true" style={{color}} size={size} strokeWidth={1.45} fill="none" />;
@@ -99,6 +106,10 @@ export default function App() {
   const [installAvailable,setInstallAvailable] = useState(false);
   const [isInstalled,setIsInstalled] = useState(() => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true);
   const [updateStatus,setUpdateStatus] = useState('');
+  const [pushEnabled,setPushEnabled] = useState(false);
+  const [pushBusy,setPushBusy] = useState(false);
+  const [pushStatus,setPushStatus] = useState('');
+  const [pushPublicKey,setPushPublicKey] = useState('');
   const [showChat,setShowChat] = useState(false);
   const [showAbout,setShowAbout] = useState(false);
   const [profile,setProfile] = useState({display_name:'',status:'',avatar_path:null,avatar_url:''});
@@ -123,6 +134,37 @@ export default function App() {
       window.removeEventListener('appinstalled', onInstalled);
     };
   }, []);
+
+  useEffect(() => {
+    if (!showAppManager || !session?.user?.id) return;
+    let active = true;
+    (async () => {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+        if (active) setPushStatus('Push notifications are not supported by this browser.');
+        return;
+      }
+      try {
+        const { data, error } = await supabase.functions.invoke('skycall-push', { body: { action: 'public_key' } });
+        if (error) throw error;
+        if (!data?.publicKey) throw new Error('The push service is not configured yet.');
+        if (!active) return;
+        setPushPublicKey(data.publicKey);
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.getSubscription();
+        if (subscription) {
+          const { data: saved, error: savedError } = await supabase.from('skycall_push_subscriptions')
+            .select('id').eq('user_id', session.user.id).eq('endpoint', subscription.endpoint).maybeSingle();
+          if (savedError) throw savedError;
+          if (active) setPushEnabled(Boolean(saved));
+        } else if (active) setPushEnabled(false);
+        if (active) setPushStatus('Notifications are optional. You can turn them off at any time.');
+      } catch (error) {
+        if (active) setPushStatus(error.message || 'Push notifications need to be configured on the server first.');
+      }
+    })();
+    return () => { active = false; };
+  }, [showAppManager, session?.user?.id]);
+
 
   function changeCountry(event) {
     const selected = event.target.value;
@@ -277,6 +319,73 @@ export default function App() {
       if (result === 'unavailable') setUpdateStatus('Use your browser menu and choose “Add to Home screen” to install SkyCall.');
     } else {
       setUpdateStatus('Open SkyCall in your browser menu and choose “Add to Home screen”.');
+    }
+  }
+
+  async function enablePush() {
+    if (pushBusy) return;
+    if (!pushPublicKey) { setPushStatus('The push service is not configured yet.'); return; }
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (isIOS && !standalone) {
+      setPushStatus('On iPhone, add SkyCall to your Home Screen and open the installed app before enabling notifications.');
+      return;
+    }
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      setPushStatus('This browser does not support push notifications.');
+      return;
+    }
+    setPushBusy(true);
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        setPushStatus(permission === 'denied' ? 'Notifications are blocked in your browser settings.' : 'Notification permission was not granted.');
+        return;
+      }
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(pushPublicKey)
+      });
+      const json = subscription.toJSON();
+      const { error } = await supabase.from('skycall_push_subscriptions').upsert({
+        user_id: session.user.id,
+        endpoint: subscription.endpoint,
+        p256dh: json.keys?.p256dh,
+        auth: json.keys?.auth,
+        user_agent: navigator.userAgent.slice(0, 300)
+      }, { onConflict: 'endpoint' });
+      if (error) {
+        await subscription.unsubscribe();
+        throw error;
+      }
+      setPushEnabled(true);
+      setPushStatus('Notifications are enabled on this device.');
+    } catch (error) {
+      setPushStatus(error.message || 'Could not enable notifications. Please try again.');
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function disablePush() {
+    if (pushBusy) return;
+    setPushBusy(true);
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if (subscription) {
+        const { error } = await supabase.from('skycall_push_subscriptions')
+          .delete().eq('user_id', session.user.id).eq('endpoint', subscription.endpoint);
+        if (error) throw error;
+        await subscription.unsubscribe();
+      }
+      setPushEnabled(false);
+      setPushStatus('Notifications are turned off on this device.');
+    } catch (error) {
+      setPushStatus(error.message || 'Could not turn off notifications.');
+    } finally {
+      setPushBusy(false);
     }
   }
 
@@ -675,7 +784,7 @@ export default function App() {
       <section className="join-panel"><div><p className="eyebrow">ALREADY HAVE AN INVITE?</p><h3>Join your shared wishlist</h3><p className="muted">Enter the code shared with you to see the same list.</p></div><form onSubmit={joinShared}><input value={invite} onChange={e=>setInvite(e.target.value)} placeholder="Invite code" required/><button className="secondary" disabled={inviteBusy}>{inviteBusy?'Joining…':'Join wishlist'}</button></form></section>
       <footer>SkyCall <span>·</span> A little place for all I want. <span>·</span> <small className="app-version">v{APP_VERSION}</small> <span>·</span> <small className="company-attribution">A project by Smitten (working business name)</small> <span>·</span> <button type="button" className="text-button about-footer-link" onClick={()=>setShowAbout(true)}>About</button></footer>
     </main>
-    {showAppManager&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowAppManager(false)}}><section className="modal app-manager-modal" role="dialog" aria-modal="true" aria-labelledby="app-manager-title"><div className="modal-head"><div><p className="eyebrow">SKYCALL SETTINGS</p><h2 id="app-manager-title">App &amp; updates</h2></div><button className="icon-button" onClick={()=>setShowAppManager(false)} aria-label="Close app settings"><X size={18}/></button></div><div className="app-manager-section"><div className="app-manager-row"><div><strong>Installed version</strong><span>SkyCall v{APP_VERSION}</span></div><span className="app-manager-status">{isInstalled?'Installed':'Browser version'}</span></div><div className="app-manager-row"><div><strong>Updates</strong><span>{updateAvailable?'A newer version is ready.':'Check for the latest SkyCall version.'}</span></div><button className="primary" type="button" onClick={updateApp} disabled={updateBusy}>{updateBusy?'Checking…':updateAvailable?'Install update':'Check now'}</button></div>{updateStatus&&<p className="notice" role="status">{updateStatus}</p>}</div><div className="app-manager-section"><h3>Install SkyCall</h3>{isInstalled?<p className="muted">SkyCall is already installed on this device. Open it from your home screen for the app experience.</p>:<><p className="muted">Install SkyCall on your phone for quick access from your home screen.</p>{installAvailable?<button className="primary" type="button" onClick={installApp}>Install SkyCall</button>:<div className="install-help"><strong>Android · Chrome</strong><p>Open the Chrome menu (⋮), then choose “Install app” or “Add to Home screen”.</p><strong>iPhone · Safari</strong><p>Tap Share, then choose “Add to Home Screen”. Open SkyCall from the new icon.</p></div>}</>}</div><p className="app-manager-footnote">Your account and cloud-saved wishlist data stay in your account during app updates. Keep SkyCall open while an update installs.</p></section></div>}
+    {showAppManager&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowAppManager(false)}}><section className="modal app-manager-modal" role="dialog" aria-modal="true" aria-labelledby="app-manager-title"><div className="modal-head"><div><p className="eyebrow">SKYCALL SETTINGS</p><h2 id="app-manager-title">App &amp; updates</h2></div><button className="icon-button" onClick={()=>setShowAppManager(false)} aria-label="Close app settings"><X size={18}/></button></div><div className="app-manager-section"><div className="app-manager-row"><div><strong>Installed version</strong><span>SkyCall v{APP_VERSION}</span></div><span className="app-manager-status">{isInstalled?'Installed':'Browser version'}</span></div><div className="app-manager-row"><div><strong>Updates</strong><span>{updateAvailable?'A newer version is ready.':'Check for the latest SkyCall version.'}</span></div><button className="primary" type="button" onClick={updateApp} disabled={updateBusy}>{updateBusy?'Checking…':updateAvailable?'Install update':'Check now'}</button></div>{updateStatus&&<p className="notice" role="status">{updateStatus}</p>}</div><div className="app-manager-section"><h3>Install SkyCall</h3>{isInstalled?<p className="muted">SkyCall is already installed on this device. Open it from your home screen for the app experience.</p>:<><p className="muted">Install SkyCall on your phone for quick access from your home screen.</p>{installAvailable?<button className="primary" type="button" onClick={installApp}>Install SkyCall</button>:<div className="install-help"><strong>Android · Chrome</strong><p>Open the Chrome menu (⋮), then choose “Install app” or “Add to Home screen”.</p><strong>iPhone · Safari</strong><p>Tap Share, then choose “Add to Home Screen”. Open SkyCall from the new icon.</p></div>}</>}</div><div className="app-manager-section"><h3>Notifications</h3><p className="muted">Get a gentle alert when someone sends you a chat message, requests a connection, or sends you a SkyCall Heart. Message text is never shown in the notification.</p><button className={pushEnabled?'secondary':'primary'} type="button" onClick={pushEnabled?disablePush:enablePush} disabled={pushBusy||(!pushEnabled&&!pushPublicKey)}>{pushBusy?'Please wait…':pushEnabled?<><BellOff size={15}/> Turn off on this device</>:<><Bell size={15}/> Enable notifications</>}</button>{pushStatus&&<p className="notice" role="status">{pushStatus}</p>}</div><p className="app-manager-footnote">Your account and cloud-saved wishlist data stay in your account during app updates. Keep SkyCall open while an update installs.</p></section></div>}
     {showAbout&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowAbout(false)}}><section className="modal about-modal" role="dialog" aria-modal="true" aria-labelledby="about-title"><div className="modal-head"><div><p className="eyebrow">A LITTLE ABOUT THIS SPACE</p><h2 id="about-title">About SkyCall</h2></div><button className="icon-button" onClick={()=>setShowAbout(false)} aria-label="Close about SkyCall"><X size={18}/></button></div><p className="about-intro">SkyCall is a small shared space for wishlists, thoughtful finds, and little things worth sharing.</p><div className="about-credit"><p className="eyebrow">INTRO SOUND</p><h3>Royal Natal National Park dawn chorus</h3><p>Recorded by David Watts and provided by the British Library digital collections. The recording is shared under the Creative Commons Attribution 4.0 International licence (CC BY 4.0). SkyCall uses a short edited excerpt with a gentle fade-in and fade-out.</p><p><a href="https://commons.wikimedia.org/wiki/File:Royal_Natal_National_Park_dawn_chorus_(W1CDR0001146_BD3).ogg" target="_blank" rel="noreferrer">Original recording and source details</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0 licence</a></p></div><p className="about-version">SkyCall v{APP_VERSION} · A project by Smitten (working business name)</p></section></div>}
     {profileOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setProfileOpen(false)}}><section className="modal profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-title"><div className="modal-head"><div><p className="eyebrow">YOUR SKYCall IDENTITY</p><h2 id="profile-title">Your profile</h2></div><button className="icon-button" onClick={()=>setProfileOpen(false)} aria-label="Close profile"><X size={18}/></button></div><form onSubmit={saveProfile} className="profile-form"><div className="profile-photo-row"><div className="profile-photo-large">{profilePreview?<img src={profilePreview} alt="Selected profile preview"/>:profile.avatar_url&&!profilePhoto?<img src={profile.avatar_url} alt="Your current profile picture"/>:<Users size={34}/>}</div><div><label className="secondary profile-photo-button"><Camera size={15}/> Choose profile picture<input ref={profilePhotoRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseProfilePhoto}/></label><small>JPG, PNG or WebP · maximum 3 MB</small>{profilePhoto&&<button type="button" className="text-button" onClick={()=>{setProfilePhoto(null);if(profilePhotoRef.current)profilePhotoRef.current.value='';}}>Cancel new photo</button>}</div></div><label>Display name<input value={profileName} onChange={e=>setProfileName(e.target.value)} maxLength={40} placeholder="What should people call you?"/></label><label>Status message<textarea value={profileStatus} onChange={e=>setProfileStatus(e.target.value)} maxLength={100} rows={3} placeholder="A little note about what you're up to…"/></label><p className="profile-hint">Your name, status and profile picture are visible only to your accepted SkyCall connections and people who share your wishlist. Profile photos are stored in private storage.</p><div className="form-footer"><button type="button" className="secondary" onClick={()=>setProfileOpen(false)}>Cancel</button><button className="primary" disabled={profileBusy}>{profileBusy?'Saving…':'Save profile'}</button></div></form></section></div>}
     {showChat&&<Chat session={session} onClose={()=>setShowChat(false)}/>}
