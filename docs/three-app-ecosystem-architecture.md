@@ -141,3 +141,63 @@ Every migration must be additive where possible, reversible, and covered by regr
 - [ ] No production schema changes, merges or releases are required to complete this architecture review.
 
 Group 0 is complete only when the inventory and route/session proof are recorded and the migration plan is testable. Passing documentation review alone is not sufficient.
+
+
+## Verified Group 0 inventory snapshot (2027-01-02)
+
+### Frontend and navigation
+
+- `src/main.jsx` mounts one React root and imports `src/App.jsx`.
+- `src/App.jsx` owns the current wishlist UI, account/session state, profile, app settings, notification setup and the chat-launch state.
+- Chat is lazy-loaded from `src/Chat.jsx`, but is opened as an in-page overlay controlled by `showChat`; it is not currently a separate route or independently installable app.
+- No router or three-app route dispatch was found in the main entry point.
+- The current manifest is a single `public/manifest.webmanifest` for SkyCall. `public/sw.js` uses one root registration scope and one shared cache namespace.
+- The Supabase client is created in `src/supabase.js` from the Vite public URL and publishable/anon key. The current same-origin app therefore has one client/session boundary; separate app path session persistence has not yet been exercised.
+- The Vite base path is configurable and defaults to `/SkyCall/` in GitHub Actions and `/` elsewhere. This must be considered in every route, asset, manifest and service-worker path.
+
+### Current feature mapping
+
+| Existing area | Target owner | Current implementation |
+| --- | --- | --- |
+| Account sign-in/session | Shared platform | In the main App component using Supabase Auth |
+| Wishlist lists and products | Wishlist | Main App component and existing `wishlists`, `wishlist_members`, `products` tables |
+| Retailer search links and currency settings | Wishlist | Main App component and `src/retailerLinks.js` |
+| Profile and avatar | Shared platform, surfaced in Chat | Main App component and `skycall_profiles` plus private avatar storage |
+| Connection requests and account codes | Chat | `src/Chat.jsx`, chat RPCs and `skycall_chat_connections` |
+| Direct/group conversations and temporary messages | Chat | `src/Chat.jsx` and chat tables |
+| Friendship progress and collectibles | Chat/shared social layer | Existing friendship and heart tables/RPCs; exact ownership to be settled in Group 1 |
+| Push subscriptions | Shared platform | Main App component, service worker and `skycall_push_subscriptions` |
+| Discover saved-item foundation | Movie Night / Wishlist boundary to be resolved | Draft PR #48 only; not in main and no production migration applied |
+
+### Live database catalogue review
+
+- The connected production project currently exposes 18 tables in the `public` schema. All 18 have RLS enabled.
+- The tables include the existing wishlist, chat, profile, push, friendship and collectible data. There is no Movie Night schema yet.
+- The current policy catalogue has no direct table policies on `public.SkyCall` and `public.wishlist_invites`. Their intended access model must be confirmed (particularly whether `wishlist_invites` is deliberately RPC-only) before any policy or grant changes.
+- The live schema includes five SECURITY DEFINER functions that are callable by authenticated clients and need a focused source/permission review. Their existence is not automatically a vulnerability; the intended caller, owner checks, search_path and grants must be verified individually.
+- Supabase security advisors currently report those five SECURITY DEFINER RPCs and disabled leaked-password protection. The health advisor returned no findings.
+- The performance advisor reports 17 currently unused indexes. Do not remove them based only on this snapshot; low traffic and recent creation can make valid indexes appear unused. Revisit with query plans and longer usage evidence.
+- No production schema, grants, policies, data or auth settings were changed during this inventory.
+
+### Open pull-request coordination
+
+At the time of this audit, these relevant PRs are open and unmerged:
+
+- **#49** — this architecture baseline.
+- **#48** — private Discover foundation; keep isolated until the Movie Night/Wishlist ownership boundary and app route are settled.
+- **#47** — friendship progress SELECT grant; production hotfix already exists, but the repository migration remains unmerged.
+- **#27** and **#24** — Privacy Shield design/audit work.
+- **#25** — chat RLS regression test suite.
+- **#22** — passwordless email OTP change.
+
+These branches were created from different historical main commits. Do not merge them as a batch. Before integrating any one, rebase/compare against current main, inspect the full diff, check for conflicts and run the applicable tests. PR #22 also needs real email-template and device-flow verification before release.
+
+### Group 0 remaining proof
+
+- [ ] Verify actual deployed routes and redirects for the GitHub Pages and Cloudflare hosting targets.
+- [ ] Run a controlled same-origin path/session persistence test without changing production data or user accounts.
+- [ ] Verify logout, expired session, refresh and cross-app deep-link behaviour in browser and installed PWA.
+- [ ] Inspect RLS policies, grants and function definitions for the two no-policy tables and five SECURITY DEFINER functions.
+- [ ] Inspect deployment and Android release workflows, including the existing TWA signing/update chain.
+- [ ] Confirm the PWA multi-manifest/service-worker design against current Android Chrome and iOS Safari constraints before implementing it.
+
