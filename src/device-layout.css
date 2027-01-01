@@ -1,0 +1,208 @@
+/* SkyCall adaptive device layout
+   Uses the browser's real CSS viewport; no manual resolution setting is needed. */
+:root {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+html {
+  width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  overflow-x: clip;
+  scroll-padding-top: env(safe-area-inset-top, 0px);
+}
+
+body {
+  width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
+
+#root {
+  width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.app-shell,
+.auth-shell,
+.loading {
+  width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.app-shell {
+  overflow-x: clip;
+}
+
+.main-content {
+  width: min(100%, 1180px);
+  min-width: 0;
+  margin-inline: auto;
+  padding-left: clamp(14px, 3.8vw, 30px);
+  padding-right: clamp(14px, 3.8vw, 30px);
+}
+
+.topbar {
+  width: 100%;
+  min-width: 0;
+  padding-left: max(clamp(14px, 3.8vw, 30px), env(safe-area-inset-left, 0px));
+  padding-right: max(clamp(14px, 3.8vw, 30px), env(safe-area-inset-right, 0px));
+}
+
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+}
+
+input,
+textarea,
+select,
+button {
+  max-width: 100%;
+}
+
+input,
+textarea,
+select {
+  min-width: 0;
+}
+
+.product-grid,
+.shop-grid,
+.hearts-grid,
+.shared-keepsakes-list {
+  min-width: 0;
+}
+
+.product-card,
+.product-info,
+.product-meta,
+.welcome,
+.join-panel,
+.shop-finder,
+.modal,
+.chat-window {
+  min-width: 0;
+}
+
+.modal-backdrop {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+  padding-right: max(12px, env(safe-area-inset-right, 0px));
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(12px, env(safe-area-inset-left, 0px));
+}
+
+@media (max-width: 380px) {
+  .main-content {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .topbar {
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+  }
+
+  .product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .product-info {
+    padding: 9px;
+  }
+
+  .product-info h3 {
+    overflow-wrap: anywhere;
+    font-size: 13px;
+  }
+
+  .product-meta {
+    overflow-wrap: anywhere;
+  }
+
+  .top-actions {
+    min-width: 0;
+  }
+
+  .brand {
+    gap: 7px;
+    font-size: 18px;
+  }
+
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+  }
+}
+
+/* Tablets and compact laptop windows get roomier content without stretching cards. */
+@media (min-width: 700px) and (max-width: 1100px) {
+  .main-content {
+    padding-left: clamp(22px, 4vw, 42px);
+    padding-right: clamp(22px, 4vw, 42px);
+  }
+
+  .product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Landscape phones: keep dialogs and chat within the visible browser area. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .auth-shell {
+    align-items: start;
+    padding-top: max(12px, env(safe-area-inset-top, 0px));
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .auth-card {
+    margin-block: 8px;
+  }
+
+  .modal-backdrop {
+    align-items: start;
+  }
+
+  .modal,
+  .profile-modal,
+  .about-modal {
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+  }
+
+  .chat-overlay {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .chat-window {
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+}
+
+/* Respect phones with display cut-outs and home-indicator areas. */
+@supports (padding: max(0px, env(safe-area-inset-left))) {
+  .topbar {
+    padding-left: max(clamp(14px, 3.8vw, 30px), env(safe-area-inset-left));
+    padding-right: max(clamp(14px, 3.8vw, 30px), env(safe-area-inset-right));
+  }
+
+  .main-content {
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+}
