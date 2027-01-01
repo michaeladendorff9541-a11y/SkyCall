@@ -1,9 +1,9 @@
 package app.skycall.mobile;
 
 final class SkyCallConfig {
-    // Use the already-confirmed GitHub Pages project URL. The Cloudflare root
-    // currently serves a page that does not render the app correctly.
-    static final String START_URL = "https://michaeladendorff9541-a11y.github.io/SkyCall/";
+    // The root origin serves the built SkyCall app, manifest, and launcher icon.
+    // It also provides the origin-root location required for Digital Asset Links.
+    static final String START_URL = "https://skycall.michael-adendorff9541.workers.dev/";
 
     private SkyCallConfig() {
         // No instances.
