@@ -1,0 +1,83 @@
+name: Deploy SkyCall Android hosting from GitHub source
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.js'
+      - 'wrangler.jsonc'
+      - 'scripts/android-hosting-check.mjs'
+      - '.github/workflows/deploy-worker.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: skycall-android-hosting
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the same SkyCall source for the Android root origin
+        run: npm run build
+        env:
+          VITE_BASE_PATH: /
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+
+      - name: Verify root-based build output
+        shell: bash
+        run: |
+          test -s dist/index.html
+          grep -q 'SkyCall' dist/index.html
+          grep -Eq '(src|href)="/assets/[^"]+\.(js|css)' dist/index.html
+          test -s dist/.well-known/assetlinks.json
+
+      - name: Check whether automatic Cloudflare deployment is configured
+        id: cloudflare
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Cloudflare deployment was not run because CLOUDFLARE_API_TOKEN is not configured. The source build and checks still ran successfully."
+          fi
+
+      - name: Deploy the built app to the verified Android origin
+        if: steps.cloudflare.outputs.configured == 'true'
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: bb893efcd3cad21784515927b34d52c8
+          wranglerVersion: "4"
+          command: deploy
+
+      - name: Verify the live Android origin and Digital Asset Links
+        if: steps.cloudflare.outputs.configured == 'true'
+        run: node scripts/android-hosting-check.mjs
+        env:
+          SKYCALL_ANDROID_ORIGIN: https://skycall.michael-adendorff9541.workers.dev
