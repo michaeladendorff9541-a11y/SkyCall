@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.skycall.mobile",
+      "sha256_cert_fingerprints": [
+        "00:15:FF:27:09:6A:77:7F:E9:A2:E2:C1:DD:1C:BF:59:F9:CB:56:D9:51:7F:7F:4C:BC:B0:BD:8C:F4:C0:61:66"
+      ]
+    }
+  }
+]
