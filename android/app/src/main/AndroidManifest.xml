@@ -5,7 +5,8 @@
     </queries>
     <application
         android:allowBackup="false"
-        android:icon="@drawable/ic_skycall"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:label="SkyCall Test"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
