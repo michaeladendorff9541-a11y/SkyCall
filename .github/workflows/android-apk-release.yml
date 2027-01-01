@@ -13,6 +13,8 @@ on:
       - 'src/App.jsx'
       - 'src/main.jsx'
       - 'index.html'
+      - 'public/startup-watchdog.js'
+      - 'public/sw.js'
       - '.github/workflows/android-apk-release.yml'
 
 permissions:
