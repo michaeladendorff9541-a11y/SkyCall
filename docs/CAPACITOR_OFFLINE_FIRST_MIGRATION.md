@@ -19,7 +19,7 @@ Baseline commit: `ffb961880a641cc75db448c5de5968f04d6cae15`
 - The new Android manifest explicitly disables backup. The adaptive Android launcher icon uses the existing SkyCall mark.
 - CI has passed `npm ci`, retailer and interaction tests, the production dependency audit, the web build, both platform-generation commands, Capacitor sync, and local-bundle/config checks.
 - The first Android Gradle build reached the native lint task and exposed a lint-engine crash under AGP 9.4.1 / Gradle 9.8.2. The branch has been updated to AGP 9.5.3 / Gradle 9.9.3 for a clean rerun. Android debug/release/lint are not yet accepted.
-- Android release versioning and signing continuity are not yet configured in the new project. The iOS Xcode build, iOS app icon, and physical-device checks are also outstanding.
+- Android release versioning now uses a CI-derived code above the legacy release range, and the new Gradle project is wired to the existing PKCS12 signing environment variables; signed certificate continuity still needs an isolated verification build. The iOS project has a non-zero build-number baseline, but Xcode release automation, the iOS app icon, and physical-device checks are still outstanding.
 - Offline IndexedDB caching and the durable mutation outbox have not been implemented. Chat remains online-only and uncached.
 
 ## Verified current architecture
