@@ -2,11 +2,25 @@
 
 ## Status
 
-**Phase 0 — baseline and readiness audit.** This document records the verified starting architecture and the order of work. No production code, Supabase schema, production secrets, or deployed hosting configuration is changed by this phase.
+**Phase 1 — native packaging foundation in progress.** Phase 0 baseline inventory is complete. Implementation is isolated from `main`; the production web app, deployed Worker, Supabase schema/data, and release signing secrets remain untouched.
 
 Baseline branch: `main`  
-Migration branch: `architecture/capacitor-offline-first`  
+Foundation branch: `architecture/capacitor-foundation`  
+Preparation branch: `architecture/capacitor-offline-first`  
+Pull request: [#39](https://github.com/michaeladendorff9541-a11y/SkyCall/pull/39)  
 Baseline commit: `ffb961880a641cc75db448c5de5968f04d6cae15`
+
+### Current implementation status
+
+- Capacitor `9.0.0` is pinned across core, Android, iOS, and CLI. Native tooling runs on Node 24.
+- `capacitor.config.json` uses `webDir: dist`, app ID `app.skycall.mobile`, and isolated native project paths `capacitor/android` and `capacitor/ios`. The existing root `android/` TWA project is preserved.
+- Both Capacitor platform projects have been generated and synchronized with the local Vite bundle. The generated Android entry point extends `BridgeActivity`; iOS uses the Capacitor 9 SwiftUI entry point.
+- Native startup is distinguished from PWA startup. Browser install prompts and service-worker registration are skipped inside Capacitor; the PWA lifecycle remains enabled in browser/PWA mode.
+- The new Android manifest explicitly disables backup. The adaptive Android launcher icon uses the existing SkyCall mark.
+- CI has passed `npm ci`, retailer and interaction tests, the production dependency audit, the web build, both platform-generation commands, Capacitor sync, and local-bundle/config checks.
+- The first Android Gradle build reached the native lint task and exposed a lint-engine crash under AGP 9.4.1 / Gradle 9.8.2. The branch has been updated to AGP 9.6.0 / Gradle 9.9.3 for a clean rerun. Android debug/release/lint are not yet accepted.
+- Android release versioning and signing continuity are not yet configured in the new project. The iOS Xcode build, iOS app icon, and physical-device checks are also outstanding.
+- Offline IndexedDB caching and the durable mutation outbox have not been implemented. Chat remains online-only and uncached.
 
 ## Verified current architecture
 
@@ -61,27 +75,34 @@ The initial source review identified the following real flows. This classificati
 
 ## Readiness blockers found
 
-- Capacitor core, CLI, Android, and iOS packages are absent.
-- No Capacitor configuration points to `dist`.
-- Android activity currently uses `TrustedWebActivityIntentBuilder` and Chrome Custom Tabs.
-- No dedicated IndexedDB offline repository / schema migration layer was detected in the app entry and primary component.
-- No durable mutation outbox was detected in the primary app/data modules.
+- The original root `android/` project still uses TWA and is intentionally preserved until the Capacitor release passes signing and device gates; it is not the new native runtime.
+- Capacitor packages/config and both generated native projects now exist on the foundation branch.
+- Android native Gradle lint/build must pass under the upgraded AGP/Gradle toolchain before the Android packaging gate can pass.
+- The new native Android project still needs monotonic versionCode handling and the existing release signing identity.
+- The iOS project still needs an Xcode 27+ build, app-icon verification, and device checks.
+- No dedicated IndexedDB offline repository / schema migration layer has been implemented.
+- No durable mutation outbox has been implemented.
 - Existing service-worker shell caching is partial and is not a substitute for local APK assets or data persistence.
 - Supabase client configuration and auth/session persistence need a dedicated native-runtime review.
-- Native build must use a root base path while GitHub Pages continues to use `/SkyCall/`.
+- The native build uses a root base path while GitHub Pages continues to use `/SkyCall/`.
+- Capacitor 9 raises the minimum supported OS versions to Android API 26 and iOS 16; older OS versions are outside this migration target.
 
 The automated readiness script is a static inventory. It intentionally reports blockers until the relevant implementation exists; it does not claim the project is already migrated.
 
 ## Phased implementation and acceptance gates
 
 ### Phase 1 — dependency and build foundation
-- Select mutually compatible Capacitor versions and pin them.
-- Add Capacitor config with `webDir: dist`, app ID `app.skycall.mobile`, and SkyCall app name.
-- Keep Vite's Pages base path behaviour, but explicitly set native build base to `/`.
-- Generate Android/iOS platform projects without deleting the existing Android release path until the new one builds.
-- Ensure CI can build web, Android debug, and Android release variants reproducibly.
+- [x] Select and pin Capacitor 9.0.0 across core, Android, iOS, and CLI; use Node 24 for Capacitor tooling.
+- [x] Add Capacitor config with `webDir: dist`, app ID `app.skycall.mobile`, and SkyCall app name.
+- [x] Keep Vite's Pages base path behaviour, but explicitly set native build base to `/`.
+- [x] Generate Android/iOS platform projects in isolated paths without deleting the existing Android release project.
+- [x] Generate and sync local web assets into both native projects; verify no remote `server.url` is configured.
+- [ ] Pass Android debug, release, and lint builds under AGP 9.6.0 / Gradle 9.9.3.
+- [ ] Configure monotonic native versioning and preserve the existing Android signing certificate.
+- [ ] Build iOS with Xcode 27+ and verify native startup on simulator/device.
+- [ ] Verify offline launch with network disabled on physical Android and iPhone devices.
 
-**Gate:** web build and existing tests pass; Capacitor sync succeeds; native app loads the local bundled entry point with network disabled.
+**Gate:** web build and existing tests pass; Capacitor sync succeeds; Android debug/release/lint and iOS build pass; the packaged app loads its local bundle without network access; app ID and signing identity remain compatible.
 
 ### Phase 2 — native integration
 - Replace the TWA launcher with Capacitor Android while preserving application ID and signing certificate continuity.
