@@ -162,7 +162,7 @@ jobs:
           grep -Fq "application-label:'SkyCall'" "$RUNNER_TEMP/skycall-release-badging.txt"
           VERSION_CODE="$(sed -n "s/.*versionCode='\\([0-9]*\\)'.*/\\1/p" "$RUNNER_TEMP/skycall-release-badging.txt")"
           test -n "$VERSION_CODE"
-          test "$VERSION_CODE" -gt 100000
+          test "$VERSION_CODE" -gt 100019
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$APK" > "capacitor/android/app/build/outputs/apk/release/signing-certificate.txt"
           grep -Fqi 'Signer #1 certificate SHA-256 digest: 0015ff27096a777fe9a2e2c1dd1cbf59f9cb56d9517f7f4cbcb0bd8cf4c06166' capacitor/android/app/build/outputs/apk/release/signing-certificate.txt
