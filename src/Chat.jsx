@@ -20,6 +20,7 @@ export default function Chat({session,onClose}) {
   const [selected,setSelected]=useState([]);
   const [memberProfiles,setMemberProfiles]=useState({});
   const [friendshipProgress,setFriendshipProgress]=useState({});
+  const [sharedCollectibles,setSharedCollectibles]=useState({});
 
   const refresh=useCallback(async()=>{
     const [codeResult,linkResult,chatResult]=await Promise.all([
@@ -56,7 +57,23 @@ export default function Chat({session,onClose}) {
       const progress={};
       for(const row of progressRows||[]){const other=row.member_low===uid?row.member_high:row.member_low;progress[other]=Number(row.message_count)||0;}
       setFriendshipProgress(progress);
-    } else { setProfiles({}); setMemberProfiles({}); setFriendshipProgress({}); }
+      const {data:earnedRows,error:earnedError}=await supabase.from('skycall_friendship_collectibles').select('member_low,member_high,friendship_level,heart_type_id,earned_at').or('member_low.eq.'+uid+',member_high.eq.'+uid).order('friendship_level',{ascending:true});
+      if(earnedError)throw earnedError;
+      const typeIds=[...new Set((earnedRows||[]).map(row=>row.heart_type_id))];
+      let typeMap={};
+      if(typeIds.length){
+        const {data:typeRows,error:typeError}=await supabase.from('skycall_heart_types').select('id,name,rarity,note,color').in('id',typeIds);
+        if(typeError)throw typeError;
+        typeMap=Object.fromEntries((typeRows||[]).map(item=>[item.id,item]));
+      }
+      const byPerson={};
+      for(const row of earnedRows||[]){
+        const other=row.member_low===uid?row.member_high:row.member_low;
+        const item=typeMap[row.heart_type_id];
+        if(item)(byPerson[other]??=[]).push({...item,level:row.friendship_level,earned_at:row.earned_at});
+      }
+      setSharedCollectibles(byPerson);
+    } else { setProfiles({}); setMemberProfiles({}); setFriendshipProgress({}); setSharedCollectibles({}); }
     setConversations((chatResult.data||[]).map(c=>({...c,memberIds:(c.skycall_chat_members||[]).map(m=>m.user_id)})));
   },[uid]);
 
@@ -90,6 +107,7 @@ export default function Chat({session,onClose}) {
   const personStatus=id=>memberProfiles[id]?.status||'';
   const friendshipLevel=count=>count>=1000?{level:8,name:'Always in Good Company'}:count>=600?{level:7,name:'A Familiar Home'}:count>=300?{level:6,name:'Dear to Me'}:count>=150?{level:5,name:'Close Companions'}:count>=75?{level:4,name:'Trusted Company'}:count>=30?{level:3,name:'Little Companions'}:count>=10?{level:2,name:'Friendly Company'}:count>=1?{level:1,name:'Familiar Faces'}:{level:0,name:'New Connection'};
   const personFriendship=id=>friendshipLevel(friendshipProgress[id]||0);
+  const personKeepsakes=id=>sharedCollectibles[id]||[];
   const friendshipStarColors=['#b9aa9a','#b58b76','#b68c9a','#9a9bb8','#8b9d91','#c28d79','#9a8eb8','#c39b63','#b47c8e'];
   const FriendshipBadge=({level=0})=><span className="friendship-badge" title={"Friendship level "+level} aria-label={"Friendship level "+level}><Heart className="friendship-badge-heart" size={25} strokeWidth={1.45}/><Star className="friendship-badge-star" size={11} strokeWidth={1.55} style={{color:friendshipStarColors[level]||friendshipStarColors[0]}}/></span>;
 
@@ -173,6 +191,7 @@ export default function Chat({session,onClose}) {
         <p>SkyCall's dedicated messaging server is still being prepared. Messages are not end-to-end encrypted. Please keep personal information to a minimum and do not share passwords, financial details, private documents, or other sensitive information.</p>
       </div>
       {active?<><div className="chat-subhead"><button className="text-button" onClick={()=>setActive(null)}><ArrowLeft size={16}/> All chats</button><strong>{chatName(active)}</strong>{active.kind==='direct'&&<span className="chat-friendship-label"><FriendshipBadge level={personFriendship((active.memberIds||[]).find(id=>id!==uid)).level}/>{personFriendship((active.memberIds||[]).find(id=>id!==uid)).name} · Level {personFriendship((active.memberIds||[]).find(id=>id!==uid)).level}</span>}<span><ShieldCheck size={14}/> Temporary · not E2EE</span></div>
+        {active.kind==='direct'&&<section className="shared-keepsakes" aria-label="Shared friendship keepsakes"><div className="shared-keepsakes-heading"><Heart size={15}/><strong>Your shared keepsakes</strong><span>{personKeepsakes((active.memberIds||[]).find(id=>id!==uid)).length}/8</span></div>{personKeepsakes((active.memberIds||[]).find(id=>id!==uid)).length===0?<p className="shared-keepsakes-empty">Your first little keepsake will appear here when you reach Familiar Faces.</p>:<div className="shared-keepsakes-list">{personKeepsakes((active.memberIds||[]).find(id=>id!==uid)).map(item=><article className="shared-keepsake" key={item.level}><Heart size={25} strokeWidth={1.35} style={{color:item.color}}/><div><strong>{item.name}</strong><small>{item.rarity} · Level {item.level}</small><p>{item.note}</p></div><span className="keepsake-lock" title="Shared and non-tradeable">Shared</span></article>)}</div>}<p className="keepsake-footnote">These are fixed keepsakes earned together. They belong to this connection and cannot be gifted, traded, or transferred.</p></section>}
         <div className="chat-messages" aria-live="polite">
           {messages.length===0?<div className="chat-encryption-hold"><MessageCircle size={26}/><strong>No messages yet</strong><p>Send a message to start the conversation. Remember that temporary messages are not end-to-end encrypted.</p></div>:messages.map(message=><article key={message.id} className={'chat-bubble '+(message.sender_id===uid?'mine':'theirs')}><p>{message.body}</p><time>{message.sender_id===uid?'You':'Member'} · {new Date(message.created_at).toLocaleString()}</time></article>)}
         </div>
@@ -182,7 +201,7 @@ export default function Chat({session,onClose}) {
         <form className="chat-add-form" onSubmit={addByCode}><input value={codeInput} onChange={e=>setCodeInput(e.target.value)} placeholder="Enter a SkyCall account code" aria-label="SkyCall account code"/><button className="primary" disabled={!codeInput.trim()||busy}><Plus size={16}/> Connect</button></form>
         {requests.length>0&&<section className="chat-section"><h3>Connection requests</h3>{requests.map(r=><div className="chat-person" key={r.id}><span>Someone wants to connect with you</span><div><button className="primary" disabled={busy} onClick={()=>answerRequest(r.id,true)}><Check size={14}/> Accept</button><button className="secondary" disabled={busy} onClick={()=>answerRequest(r.id,false)}>Decline</button></div></div>)}</section>}
         <section className="chat-section"><div className="chat-section-head"><h3>Your connections</h3><button className="secondary" disabled={!connections.length} onClick={()=>setGroupOpen(true)}><Users size={15}/> New group</button></div>
-          {connections.length===0?<p className="chat-empty">No connections yet. Exchange SkyCall codes to get started.</p>:connections.map(c=><div className="chat-person" key={c.id}><div className="chat-person-identity"><PersonMark id={c.other}/><span><strong>{personLabel(c.other)}</strong><small className="friendship-level-row"><FriendshipBadge level={personFriendship(c.other).level}/><span>{personFriendship(c.other).name}{personFriendship(c.other).level>0?' · Level '+personFriendship(c.other).level:''}</span></small>{personStatus(c.other)&&<small>{personStatus(c.other)}</small>}</span></div><button className="primary" disabled={busy} onClick={()=>openDirect(c.other)}><MessageCircle size={15}/> Message</button></div>)}
+          {connections.length===0?<p className="chat-empty">No connections yet. Exchange SkyCall codes to get started.</p>:connections.map(c=><div className="chat-person" key={c.id}><div className="chat-person-identity"><PersonMark id={c.other}/><span><strong>{personLabel(c.other)}</strong><small className="friendship-level-row"><FriendshipBadge level={personFriendship(c.other).level}/><span>{personFriendship(c.other).name}{personFriendship(c.other).level>0?' · Level '+personFriendship(c.other).level:''}</span></small><small className="keepsake-count"><Heart size={11}/> {personKeepsakes(c.other).length} shared keepsake{personKeepsakes(c.other).length===1?'':'s'}</small>{personStatus(c.other)&&<small>{personStatus(c.other)}</small>}</span></div><button className="primary" disabled={busy} onClick={()=>openDirect(c.other)}><MessageCircle size={15}/> Message</button></div>)}
         </section>
         <section className="chat-section"><h3>Your conversations</h3>{sorted.length===0?<p className="chat-empty">Your private and group chats will appear here.</p>:sorted.map(c=><button className="chat-list-item" key={c.id} onClick={()=>setActive(c)}>{c.kind==='group'?<span className="chat-avatar"><Users size={17}/></span>:<PersonMark id={(c.memberIds||[]).find(id=>id!==uid)}/>}<span><strong>{chatName(c)}</strong><small>{c.kind==='group'?(c.memberIds.length+' members'):<><FriendshipBadge level={personFriendship((c.memberIds||[]).find(id=>id!==uid)).level}/>{personFriendship((c.memberIds||[]).find(id=>id!==uid)).name+' · Level '+personFriendship((c.memberIds||[]).find(id=>id!==uid)).level}</>}</small></span><span className="chat-chevron">›</span></button>)}</section>
       </div>}
