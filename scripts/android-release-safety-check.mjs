@@ -38,7 +38,7 @@ const checks = [
   ['Auth startup has a finite recovery timeout', app.includes('}, 10000);') && app.includes('setNotice(\'Sign-in is taking longer than expected.')],
   ['Auth startup timeout is cleared on resolution and unmount', app.includes('clearTimeout(authBootTimeout)')],
   ['HTML includes a startup watchdog and alternate web entry', html.includes('startup-watchdog.js') && html.includes('github.io/SkyCall')],
-  ['Startup watchdog displays recovery instead of a permanent splash', watchdog.includes('SKYCALL_STARTUP_TIMEOUT_MS') && watchdog.includes("couldn't start") && watchdog.includes('location.reload')],
+  ['Startup watchdog displays recovery instead of a permanent splash', watchdog.includes('SKYCALL_STARTUP_TIMEOUT_MS') && watchdog.includes("couldn't start") && watchdog.includes('location.replace') && watchdog.includes('serviceWorker') && watchdog.includes('caches.keys')],
   ['Service worker precaches the startup watchdog', serviceWorker.includes('startup-watchdog.js')],
   ['React entry point marks successful bootstrap', main.includes("dataset.skycallBooted = 'true'")],
   ['Chat privacy notice has dismissible state', /encryptionNoticeDismissed,setEncryptionNoticeDismissed\]\s*=\s*useState\(false\)/.test(chat)],
