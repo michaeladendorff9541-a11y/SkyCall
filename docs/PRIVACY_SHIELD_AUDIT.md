@@ -1,6 +1,6 @@
 # SkyCall Privacy Shield — implementation audit
 
-**Status: audit and implementation plan only. No production security behaviour is changed by this document.**
+**Status: live database audit completed for the checks below. A narrowly scoped privilege hardening has been applied and verified. This document itself does not change application code.**
 
 ## What the current code already does
 
@@ -10,9 +10,34 @@
 - The browser bundle uses the Supabase anon/publishable key. This is expected for a browser client; it is not a substitute for Row Level Security. Service-role and VAPID private keys must remain server-side.
 - The chat client currently reads and writes message bodies as plaintext in `skycall_chat_messages`. The existing temporary-chat warning is accurate and must remain until the message protocol changes.
 
+## Live Supabase checks (2027-01-01)
+
+The connected production database was inspected read-only before applying one privilege-only hardening:
+
+- All 18 discovered public tables have RLS enabled.
+- Chat message SELECT requires `is_temporary = true` and conversation membership. INSERT requires `is_temporary = true`, `sender_id = auth.uid()`, and conversation membership. Authenticated users have no direct UPDATE or DELETE privilege on chat messages.
+- Chat conversation/member rows are readable only through membership policies. Connection rows are readable only by either participant.
+- The five flagged chat `SECURITY DEFINER` RPC functions were inspected. Each checks caller identity and/or constrains the operation to the caller's own membership, connection, or account code. They use an empty fixed search path. They are intentionally callable by authenticated users for current app functionality; the Supabase advisor warning remains for continued review.
+- The two RLS-without-policy tables (`public.SkyCall` and `public.wishlist_invites`) have no anon/authenticated data-operation grants, so they are currently inaccessible through those client roles.
+- Avatar storage policies scope uploads/replacements/deletes to the user's own folder and reads to owners or accepted connections/shared-wishlist members.
+- Push notifications remain generic and do not include message contents.
+
+### Applied privilege hardening
+
+The live database previously granted `TRUNCATE`, `TRIGGER`, and `REFERENCES` to `anon` and/or `authenticated` on public tables, including tables protected by RLS. Those privileges are not needed by the browser app.
+
+- Revoked `TRUNCATE`, `TRIGGER`, and `REFERENCES` from `PUBLIC`, `anon`, and `authenticated` on all existing public tables.
+- Updated default privileges for tables created by the `postgres` role in the `public` schema to stop granting `TRUNCATE`, `TRIGGER`, `REFERENCES`, or `MAINTAIN` to `anon` and `authenticated`.
+- Re-queried every public table. Verification returned **false** for all six checks: anon/authenticated `TRUNCATE`, `TRIGGER`, and `REFERENCES`.
+- No rows or table contents were changed. Normal application SELECT/INSERT/UPDATE/DELETE grants were not intentionally altered.
+
+### Remaining limits
+
+This is not an independent penetration test. Default privileges for objects created under other owner roles, full Auth configuration, live secret rotation, and complete storage bucket settings still need separate review. The Supabase security advisor still reports five authenticated-callable `SECURITY DEFINER` functions, two RLS tables with no policies, and leaked-password protection disabled. The last setting is relevant to password authentication; SkyCall is moving to email OTP, but it should be revisited if password sign-in is re-enabled.
+
 ## Important limits in this audit
 
-The repository contains setup SQL, but it does not contain a complete, current schema/policy export for every live SkyCall table. The live Supabase policies, grants, triggers, storage policies, Auth settings, and Edge Function secrets have not been independently inspected in this pass. Therefore this is **not** a complete security audit, and no claim is made that every table is correctly protected.
+The live database checks above cover current public-table RLS, selected grants, chat RPC definitions, and avatar storage policies. This remains a source-and-configuration review, not an independent penetration test.
 
 ## Findings that need attention before expanding messaging
 
@@ -27,7 +52,7 @@ The repository contains setup SQL, but it does not contain a complete, current s
 ## Chosen implementation order
 
 ### Stage A — establish the baseline
-- Export and inspect the live database schema, grants, RLS policies, storage policies, triggers, and RPC functions.
+- Review default privileges for any additional table-owner roles and complete Auth/storage configuration; retain the current verified RLS and grant baseline.
 - Add repeatable tests for cross-user access denial, sender spoofing, non-member reads, and unauthorised updates/deletes.
 - Keep generic push notification text.
 
