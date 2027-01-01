@@ -13,6 +13,7 @@ import androidx.browser.customtabs.CustomTabsServiceConnection;
 import androidx.browser.customtabs.CustomTabsSession;
 import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
 
+// Test wrapper only: debug-signed CI artifacts are not release builds.
 public final class MainActivity extends Activity {
     private static final String SKYCall_URL = "https://skycall.michael-adendorff9541.workers.dev/";
     private CustomTabsServiceConnection connection;
