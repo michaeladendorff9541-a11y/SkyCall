@@ -289,3 +289,101 @@ html.is-installed-app select:focus-visible {
     box-shadow: none;
   }
 }
+
+
+/* Installed mobile header: two compact rows prevent navigation clipping.
+   The same rules apply to Android and iOS standalone PWAs. */
+@media (max-width: 700px) {
+  html.is-installed-app .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px 8px;
+    height: auto;
+    min-height: 0;
+    padding: max(10px, env(safe-area-inset-top, 0px))
+      max(12px, env(safe-area-inset-right, 0px))
+      10px max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  html.is-installed-app .topbar > .brand {
+    flex: 0 0 100%;
+    min-width: 0;
+    font-size: 21px;
+  }
+
+  html.is-installed-app .top-actions {
+    display: grid;
+    grid-template-columns: 42px 42px minmax(0, 1fr) 42px;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  html.is-installed-app .top-actions > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  html.is-installed-app .top-actions .chat-open-button,
+  html.is-installed-app .top-actions .guide-button,
+  html.is-installed-app .top-actions .update-app-button,
+  html.is-installed-app .top-actions > .icon-button {
+    width: 42px;
+    min-width: 42px;
+    min-height: 42px;
+    justify-content: center;
+    padding: 8px;
+  }
+
+  html.is-installed-app .top-actions .chat-open-button span,
+  html.is-installed-app .top-actions .guide-button span,
+  html.is-installed-app .top-actions .update-app-button span {
+    display: none;
+  }
+
+  html.is-installed-app .top-actions .country-picker {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+  }
+
+  html.is-installed-app .top-actions .country-picker select {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  html.is-installed-app .top-actions .profile-trigger {
+    grid-column: 1 / span 3;
+    width: 100%;
+    max-width: none;
+    min-height: 42px;
+  }
+
+  html.is-installed-app .top-actions .profile-trigger > span:last-child {
+    max-width: none;
+  }
+
+  html.is-installed-app .top-actions > .icon-button {
+    grid-column: 4;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 360px) {
+  html.is-installed-app .top-actions {
+    grid-template-columns: 40px 40px minmax(0, 1fr) 40px;
+    gap: 5px;
+  }
+
+  html.is-installed-app .top-actions .chat-open-button,
+  html.is-installed-app .top-actions .guide-button,
+  html.is-installed-app .top-actions .update-app-button,
+  html.is-installed-app .top-actions > .icon-button {
+    width: 40px;
+    min-width: 40px;
+  }
+}
