@@ -104,3 +104,9 @@ jobs:
         run: node scripts/android-hosting-check.mjs
         env:
           SKYCALL_ANDROID_ORIGIN: https://skycall.michael-adendorff9541.workers.dev
+
+      - name: Test live Android-origin cold startup and failure recovery
+        if: steps.cloudflare.outputs.configured == 'true'
+        run: node scripts/startup-browser-smoke-test.mjs
+        env:
+          SKYCALL_STARTUP_TEST_ORIGIN: https://skycall.michael-adendorff9541.workers.dev
