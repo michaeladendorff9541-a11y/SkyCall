@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test:retailers": "node --test tests/retailer-search.test.mjs",
-    "test:interaction": "node --test tests/interaction.test.mjs"
+    "test:interaction": "node --test tests/interaction.test.mjs",
+    "audit:capacitor": "node scripts/capacitor-readiness-audit.mjs",
+    "audit:capacitor:strict": "node scripts/capacitor-readiness-audit.mjs --strict"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
