@@ -30,3 +30,7 @@ Do not run schema-changing experiments against production. The test file itself 
 These catalog-level tests do not prove that every RLS policy behaves correctly with two real user sessions, do not test all RPC functions, storage object paths, realtime broadcasts, Edge Functions, or iOS/Android browser storage. A second stage should add disposable-user integration tests and run them against a local Supabase instance before any production schema changes.
 
 The tests intentionally preserve the current restriction that only rows marked `is_temporary = true` are available to the tester chat. They do not imply message encryption or E2EE.
+
+## Current execution status
+
+The connected hosted Supabase project does not currently have the pgTAP extension installed. I did not enable an extension in production just to run this suite. The suite therefore remains unexecuted until it is run against a disposable local Supabase database with pgTAP available. A passing frontend build would not substitute for this database-level test.
