@@ -4,25 +4,12 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
-    paths:
-      - 'android/**'
-      - 'scripts/android-release-safety-check.mjs'
-      - 'src/Chat.jsx'
-      - 'src/App.jsx'
-      - 'src/main.jsx'
-      - 'index.html'
-      - 'public/startup-watchdog.js'
-      - 'public/sw.js'
-      - '.github/workflows/android-apk-release.yml'
 
 permissions:
   contents: read
 
 jobs:
   validate-release-variant:
-    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -65,11 +52,12 @@ jobs:
         run: |
           APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "package: name='app.skycall.mobile'|application-label:'SkyCall'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/skycall-badging.txt"
+          grep -Fq "package: name='app.skycall.mobile'" "$RUNNER_TEMP/skycall-badging.txt"
+          grep -Fq "application-label:'SkyCall'" "$RUNNER_TEMP/skycall-badging.txt"
 
   release-apk:
     needs: validate-release-variant
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -139,9 +127,13 @@ jobs:
         run: |
           APK="android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "package: name='app.skycall.mobile'|application-label:'SkyCall'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/skycall-badging.txt"
+          grep -Fq "package: name='app.skycall.mobile'" "$RUNNER_TEMP/skycall-badging.txt"
+          grep -Fq "application-label:'SkyCall'" "$RUNNER_TEMP/skycall-badging.txt"
+          grep -Eq "versionCode='[1-9][0-9]*'" "$RUNNER_TEMP/skycall-badging.txt"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" > android/app/build/outputs/apk/release/signing-certificate.txt
+          grep -Fqi 'Signer #1 certificate SHA-256 digest: 0015ff27096a777fe9a2e2c1dd1cbf59f9cb56d9517f7f4cbcb0bd8cf4c06166' android/app/build/outputs/apk/release/signing-certificate.txt
           sha256sum "$APK" > "$APK.sha256"
           rm -f "$RUNNER_TEMP/skycall-release.p12"
 
