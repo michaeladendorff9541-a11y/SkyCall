@@ -31,8 +31,9 @@ A file placed only at `/SkyCall/.well-known/assetlinks.json` is not the origin-r
 
 Possible no-additional-cost solutions to assess:
 1. A dedicated GitHub Pages user-site repository for the `github.io` origin, if available and safe to configure without disrupting the existing SkyCall Pages project.
-2. An existing user-controlled custom domain or Cloudflare-hosted origin, if one is already configured and can serve both the SkyCall app and `/.well-known/assetlinks.json`.
-3. If neither is available, assess a native Android WebView wrapper as a fallback. Explain the trade-offs and security implications before selecting it; do not silently substitute it for a TWA.
+2. The connected Cloudflare account already has a Worker named `skycall` with the workers.dev hostname `https://skycall.michael-adendorff9541.workers.dev`. This is a candidate root origin, but its current request handling and ability to serve the complete SkyCall app plus `/.well-known/assetlinks.json` have not yet been verified. Do not change or repurpose that Worker until its deployed code, bindings, and current responsibilities are understood.
+3. An existing user-controlled custom domain, if one is already configured and can serve both the SkyCall app and `/.well-known/assetlinks.json`.
+4. If none of these can safely provide the required origin-root file, assess a native Android WebView wrapper as a fallback. Explain the trade-offs and security implications before selecting it; do not silently substitute it for a TWA.
 
 Do not purchase a domain or introduce a paid service.
 
