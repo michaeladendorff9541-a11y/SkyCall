@@ -8,9 +8,9 @@
     // A stale installed service worker can keep serving an obsolete or broken
     // app shell. On the first failed boot, clear only SkyCall's own shell
     // caches, unregister this origin's worker, and retry once from the network.
-    let alreadyRecovered = false;
+    let alreadyRecovered = new URL(window.location.href).searchParams.has('skycall-recovery');
     try {
-      alreadyRecovered = window.sessionStorage.getItem(RECOVERY_KEY) === 'done';
+      alreadyRecovered = alreadyRecovered || window.sessionStorage.getItem(RECOVERY_KEY) === 'done';
     } catch {}
 
     if (!alreadyRecovered) {
@@ -54,7 +54,9 @@
       </main>`;
     document.getElementById('skycall-retry')?.addEventListener('click', () => {
       try { window.sessionStorage.removeItem(RECOVERY_KEY); } catch {}
-      window.location.reload();
+      const retryUrl = new URL(window.location.href);
+      retryUrl.searchParams.delete('skycall-recovery');
+      window.location.replace(retryUrl.href);
     });
   }, SKYCALL_STARTUP_TIMEOUT_MS);
 })();
