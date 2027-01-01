@@ -63,6 +63,26 @@ function assertJavaScriptBody(body, label) {
   assert(!/^\s*(?:<!doctype\s+html|<html)\b/i.test(body), label + ' returned HTML instead of JavaScript.');
 }
 
+function assertManifestIcon(bytes, contentType, icon, label) {
+  const declaredType = String(icon?.type || '').toLowerCase().split(';')[0].trim();
+  const servedType = String(contentType || '').toLowerCase().split(';')[0].trim();
+  assert(declaredType === 'image/png' || declaredType === 'image/svg+xml',
+    label + ' declares an unsupported icon type: ' + (declaredType || '(missing)') + '.');
+  assert(servedType === declaredType,
+    label + ' content type does not match the manifest: expected ' + declaredType + ', received ' + (servedType || '(missing)') + '.');
+
+  if (declaredType === 'image/png') {
+    const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    assert(bytes.length >= signature.length && signature.every((value, index) => bytes[index] === value),
+      label + ' is not a valid PNG.');
+    return;
+  }
+
+  const source = Buffer.from(bytes).toString('utf8').replace(/^\uFEFF/, '').trim();
+  assert(source.length > 0 && /<svg(?:\s|>)/i.test(source) && /<\/svg\s*>\s*$/i.test(source),
+    label + ' is not a valid SVG document.');
+}
+
 function getAssetPaths(html) {
   return [...html.matchAll(/(?:src|href)=["']([^"']*\/assets\/[^"']+)["']/gi)]
     .map(match => match[1])
@@ -97,7 +117,17 @@ const report = { origin: base.origin, checks: {} };
       assert(bytes.length > 0, 'Built asset is empty: ' + asset);
       if (/\.js(?:\?|$)/i.test(asset)) assertJavaScriptBody(bytes.toString('utf8'), 'Built JavaScript asset ' + asset);
     }
-    report.checks.localBuildAssets = 'pass (' + assets.length + ' assets)';
+    const manifestPath = join(buildDir, 'manifest.webmanifest');
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    assert(Array.isArray(manifest.icons) && manifest.icons.length > 0, 'Built web manifest has no icons.');
+    for (const icon of manifest.icons) {
+      const iconUrl = new URL(icon.src, 'https://build.invalid/');
+      assert(iconUrl.origin === 'https://build.invalid', 'Built manifest icon must be a local asset: ' + icon.src);
+      const iconFile = join(buildDir, decodeURIComponent(iconUrl.pathname.replace(/^\\//, '')));
+      const iconBytes = await readFile(iconFile);
+      assertManifestIcon(iconBytes, icon.type, icon, 'Built manifest icon ' + icon.src);
+    }
+    report.checks.localBuildAssets = 'pass (' + assets.length + ' bundles; ' + manifest.icons.length + ' manifest icons)';
   }
 }
 
@@ -161,13 +191,16 @@ if (process.env.SKYCALL_SKIP_REMOTE_CHECK !== 'true') {
     assert(manifest.orientation === 'portrait', 'Manifest orientation must be portrait.');
     assert(typeof manifest.start_url === 'string' && typeof manifest.scope === 'string', 'Manifest start_url and scope are required.');
     assert(Array.isArray(manifest.icons) && manifest.icons.length > 0, 'Manifest icons are required.');
-    const icon = manifest.icons.find(item => String(item.sizes || '').split(/\s+/).includes('512x512')) || manifest.icons[0];
-    const iconUrl = new URL(icon.src, url);
-    const iconResponse = await fetch(iconUrl, { redirect: 'follow', signal: AbortSignal.timeout(20000) });
-    assert(iconResponse.status === 200, `Manifest icon returned HTTP ${iconResponse.status}`);
-    const bytes = new Uint8Array(await iconResponse.arrayBuffer());
-    assert(bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47, 'Manifest icon is not a valid PNG.');
-    report.checks.webManifestAndIcon = 'pass';
+    for (const icon of manifest.icons) {
+      assert(typeof icon.src === 'string' && icon.src.length > 0, 'Manifest icon is missing its source.');
+      const iconUrl = new URL(icon.src, url);
+      assert(iconUrl.origin === base.origin, 'Manifest icon must be hosted on the Android origin: ' + icon.src);
+      const iconResponse = await fetch(iconUrl, { redirect: 'follow', cache: 'no-store', signal: AbortSignal.timeout(20000) });
+      assert(iconResponse.status === 200, `Manifest icon ${icon.src} returned HTTP ${iconResponse.status}`);
+      const bytes = new Uint8Array(await iconResponse.arrayBuffer());
+      assertManifestIcon(bytes, iconResponse.headers.get('content-type'), icon, 'Production manifest icon ' + icon.src);
+    }
+    report.checks.webManifestAndIcon = 'pass (' + manifest.icons.length + ' icons; PNG/SVG signatures and MIME types verified)';
   }
   
   // Validate Digital Asset Links without mistaking the SPA fallback for JSON.
