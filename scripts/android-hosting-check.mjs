@@ -19,8 +19,8 @@ async function get(path) {
   return { response, url };
 }
 
-    if (/\.js(?:\?|$)/i.test(asset)) assertJavaScriptBody(body, 'Production JavaScript asset ' + asset);
-  assert(typeof body === 'string' && body.trim().length > 0, `${label} is empty.`);
+function assertJavaScriptBody(body, label) {
+  assert(typeof body === 'string' && body.trim().length > 0, label + ' is empty.');
   assert(!/^\s*(?:<!doctype\s+html|<html)\b/i.test(body), label + ' returned HTML instead of JavaScript.');
 }
 
