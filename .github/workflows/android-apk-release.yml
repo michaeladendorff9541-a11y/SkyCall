@@ -81,7 +81,7 @@ jobs:
           grep -Fq "application-label:'SkyCall'" "$RUNNER_TEMP/skycall-unsigned-badging.txt"
           VERSION_CODE="$(sed -n "s/.*versionCode='\\([0-9]*\\)'.*/\\1/p" "$RUNNER_TEMP/skycall-unsigned-badging.txt")"
           test -n "$VERSION_CODE"
-          test "$VERSION_CODE" -gt 100000
+          test "$VERSION_CODE" -gt 100019
 
   release-apk:
     needs: validate-release-variant
