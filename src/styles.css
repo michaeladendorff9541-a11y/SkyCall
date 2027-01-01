@@ -1430,3 +1430,27 @@ body {
 .chat-friendship-label{gap:7px}
 .chat-list-item>span:nth-child(2){display:grid;gap:4px}
 .chat-list-item>span:nth-child(2)>small{display:flex;align-items:center;gap:6px}
+
+
+/* Friendship keepsakes: quiet outline artwork and a love note, never tradable */
+.rarity-uncommon{color:#9b8c78}
+.rarity-exceptional{color:#9a8eae}
+.rarity-exalted{color:#aa826f}
+.rarity-mythic{color:#b08c50}
+.shared-keepsakes{flex:none;max-height:34%;overflow:auto;padding:12px 18px;border-bottom:1px solid #eee8de;background:#fbf8f2}
+.shared-keepsakes-heading{display:flex;align-items:center;gap:7px;color:#8e7a70;font-size:11px}
+.shared-keepsakes-heading>svg{color:#bd9294;stroke-width:1.5}
+.shared-keepsakes-heading strong{font:600 13px Georgia,serif;color:#66574f}
+.shared-keepsakes-heading span{margin-left:auto;color:#a99a8c;font-size:10px}
+.shared-keepsakes-empty{margin:8px 0 3px;color:#97877d;font:italic 11px/1.5 Georgia,serif}
+.shared-keepsakes-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:7px 14px;margin-top:9px}
+.shared-keepsake{display:flex;align-items:flex-start;gap:9px;padding:7px 0;border-bottom:1px solid #f0eae3}
+.shared-keepsake>svg{flex:none;margin-top:2px}
+.shared-keepsake>div{min-width:0;flex:1}
+.shared-keepsake strong{display:block;color:#61534b;font:600 12px Georgia,serif}
+.shared-keepsake small{display:block;margin-top:3px;color:#a18e7e;font-size:9px;letter-spacing:.06em;text-transform:uppercase}
+.shared-keepsake p{margin:4px 0 0;color:#897a71;font:italic 11px/1.45 Georgia,serif}
+.keepsake-lock{flex:none;margin-top:2px;color:#a99a8c;font-size:9px;letter-spacing:.04em}
+.keepsake-footnote{margin:8px 0 0;color:#a3978d;font-size:9px;line-height:1.45}
+.keepsake-count{display:flex!important;align-items:center;gap:4px;color:#a08d82!important}
+@media(max-width:560px){.shared-keepsakes{max-height:38%;padding:10px 12px}.shared-keepsakes-list{grid-template-columns:1fr;gap:2px}.shared-keepsake{padding:6px 0}}
