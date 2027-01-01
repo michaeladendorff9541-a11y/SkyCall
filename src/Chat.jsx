@@ -122,7 +122,7 @@ export default function Chat({session,onClose}) {
     try{
       const {data:connectionId,error}=await supabase.rpc('request_skycall_connection',{p_code:codeInput.trim().toUpperCase()});
       if(error)throw error;
-      supabase.functions.invoke('skycall-push',{body:{action:'connection_request',connection_id:connectionId,app_path:import.meta.env.BASE_URL}}).then(({error:pushError})=>{if(pushError)console.warn('SkyCall notification could not be sent:',pushError.message);});
+      supabase.functions.invoke('skycall-push',{body:{action:'connection_request',connection_id:connectionId,app_path:import.meta.env.BASE_URL}}).then(({error:pushError})=>{if(pushError)console.warn('SkyCall notification could not be sent:',pushError.message);}).catch(pushError=>console.warn('SkyCall notification could not be sent:',pushError));
       setCodeInput('');setNotice('Request sent. They must accept before either of you can start a chat.');
       await refresh();
     }catch(e2){setNotice(e2.message||'Could not send the request.');}
@@ -179,7 +179,7 @@ export default function Chat({session,onClose}) {
         .select('id,conversation_id,sender_id,body,created_at,is_temporary').single();
       if(error)throw error;
       setMessages(current=>current.some(item=>item.id===data.id)?current:[...current,data].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)));
-      supabase.functions.invoke('skycall-push',{body:{action:'message',message_id:data.id,app_path:import.meta.env.BASE_URL}}).then(({error:pushError})=>{if(pushError)console.warn('SkyCall notification could not be sent:',pushError.message);});
+      supabase.functions.invoke('skycall-push',{body:{action:'message',message_id:data.id,app_path:import.meta.env.BASE_URL}}).then(({error:pushError})=>{if(pushError)console.warn('SkyCall notification could not be sent:',pushError.message);}).catch(pushError=>console.warn('SkyCall notification could not be sent:',pushError));
       setDraft('');
       // The database trigger awards friendship progress and keepsakes on insert.
       // Refresh without misreporting a successfully sent message if refresh fails.
