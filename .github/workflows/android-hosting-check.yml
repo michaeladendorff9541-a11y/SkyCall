@@ -23,7 +23,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
       - name: Check Cloudflare root origin
         run: node scripts/android-hosting-check.mjs
         env:

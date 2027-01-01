@@ -1,19 +1,20 @@
+// Web/PWA cache only; Capacitor native builds deliberately skip service-worker registration.
 const CACHE_PREFIX = 'skycall-shell-';
-const CACHE_NAME = 'skycall-shell-v13';
+const CACHE_NAME = 'skycall-shell-v15';
 const APP_BASE = new URL('./', self.registration.scope).pathname;
 const APP_INDEX = `${APP_BASE}index.html`;
 const APP_SHELL = [
   APP_BASE,
   APP_INDEX,
   `${APP_BASE}manifest.webmanifest`,
-  `${APP_BASE}icons/icon-512.png`,
+  `${APP_BASE}icons/icon-512.svg`,
+  `${APP_BASE}icons/apple-touch-icon.png`,
   `${APP_BASE}audio/skycall-intro-birds.ogg`,
   `${APP_BASE}startup-watchdog.js`,
 ];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
-  // On updates, wait until the user chooses to install the new version.
 });
 
 self.addEventListener('activate', event => {
@@ -86,8 +87,8 @@ self.addEventListener('push', event => {
     ? payload.url : APP_BASE;
   event.waitUntil(self.registration.showNotification(title, {
     body,
-    icon: `${APP_BASE}icons/icon-512.png`,
-    badge: `${APP_BASE}icons/icon-512.png`,
+    icon: `${APP_BASE}icons/apple-touch-icon.png`,
+    badge: `${APP_BASE}icons/apple-touch-icon.png`,
     tag: typeof payload.tag === 'string' ? payload.tag : 'skycall-update',
     renotify: false,
     data: { path: requestedPath }

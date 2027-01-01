@@ -1,0 +1,62 @@
+name: Regenerate Capacitor dependency lockfile
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - package.json
+  push:
+    branches:
+      - architecture/capacitor-foundation
+    paths:
+      - package.json
+
+permissions:
+  contents: write
+
+concurrency:
+  group: skycall-capacitor-lockfile
+  cancel-in-progress: false
+
+jobs:
+  lockfile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out migration branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          fetch-depth: 0
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Regenerate lockfile without running package scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Verify package manifest was not changed by npm
+        run: git diff --exit-code -- package.json
+      - name: Commit lockfile if changed
+        shell: bash
+        env:
+          TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "Lockfile is already synchronized."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "chore: synchronize Capacitor dependency lockfile"
+          for attempt in 1 2 3; do
+            git fetch origin "${TARGET_BRANCH}"
+            git rebase FETCH_HEAD
+            if git push origin "HEAD:refs/heads/${TARGET_BRANCH}"; then
+              exit 0
+            fi
+            echo "Branch moved during push; retrying rebase (attempt ${attempt}/3)."
+            sleep 2
+          done
+          echo "Could not safely push the generated lockfile after three attempts."
+          exit 1

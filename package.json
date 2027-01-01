@@ -8,19 +8,34 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test:retailers": "node --test tests/retailer-search.test.mjs",
-    "test:interaction": "node --test tests/interaction.test.mjs"
+    "test:interaction": "node --test tests/interaction.test.mjs",
+    "audit:capacitor": "node scripts/capacitor-readiness-audit.mjs",
+    "audit:capacitor:strict": "node scripts/capacitor-readiness-audit.mjs --strict",
+    "build:native": "vite build --base=/",
+    "cap:sync": "npm run build:native && cap sync",
+    "cap:doctor": "cap doctor",
+    "cap:add:android": "npm run build:native && cap add android",
+    "cap:add:ios": "npm run build:native && cap add ios",
+    "cap:sync:android": "npm run build:native && cap sync android",
+    "cap:sync:ios": "npm run build:native && cap sync ios",
+    "cap:sync:all": "npm run build:native && cap sync",
+    "cap:version": "cap --version"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/ios": "9.2.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
-    "vite": "^6.0.5"
+    "vite": "^6.0.5",
+    "@capacitor/cli": "9.2.1"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   }
 }
