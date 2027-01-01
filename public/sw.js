@@ -1,4 +1,4 @@
-const CACHE_NAME = 'skycall-shell-v10';
+const CACHE_NAME = 'skycall-shell-v11';
 const APP_BASE = new URL('./', self.registration.scope).pathname;
 const APP_INDEX = `${APP_BASE}index.html`;
 const APP_SHELL = [
@@ -11,7 +11,7 @@ const APP_SHELL = [
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
-  self.skipWaiting();
+  // On updates, wait until the user chooses to install the new version.
 });
 
 self.addEventListener('activate', event => {
@@ -42,4 +42,8 @@ self.addEventListener('fetch', event => {
     }
     return response;
   })));
+});
+
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
 });
