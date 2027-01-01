@@ -36,3 +36,15 @@ This checklist covers the installed Progressive Web App (PWA). A successful prod
 
 ## Evidence to record
 For each device, record model, OS version, browser version, viewport width, app version, pass/fail, and screenshots for any failure. Do not record passwords, private messages, or personal account details.
+
+
+## Push notifications — Android and iPhone
+- [ ] Enable notifications from App & updates after signing in.
+- [ ] Confirm permission is requested only after tapping Enable notifications.
+- [ ] Send a test direct message from a second account; confirm a generic notification appears while SkyCall is closed.
+- [ ] Send a test group message; confirm each other opted-in member receives one notification.
+- [ ] Send a connection request and a SkyCall Heart; confirm the intended recipient is notified.
+- [ ] Confirm notification text does not reveal message contents.
+- [ ] Tap a notification; confirm SkyCall opens to its app start page.
+- [ ] Turn notifications off on one device; confirm that device stops receiving pushes.
+- [ ] On iPhone, repeat from the installed Home Screen app on iOS 16.4 or later; browser-tab permission is not a substitute for installed-app testing.
