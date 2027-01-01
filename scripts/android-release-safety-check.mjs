@@ -41,7 +41,7 @@ const checks = [
   ['Startup watchdog displays recovery instead of a permanent splash', watchdog.includes('SKYCALL_STARTUP_TIMEOUT_MS') && watchdog.includes("couldn't start") && watchdog.includes('location.replace') && watchdog.includes('serviceWorker') && watchdog.includes('caches.keys')],
   ['Service worker precaches the startup watchdog', serviceWorker.includes('startup-watchdog.js')],
   ['Service worker only removes old SkyCall caches', serviceWorker.includes("key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME")],
-  ['Service worker reads from its own versioned cache', serviceWorker.includes('const cached = await cache.match(request)') && serviceWorker.includes('const fallback = await cache.match(APP_INDEX)')],
+  ['Service worker reads from its own versioned cache', serviceWorker.includes('const cached = cache ? await cache.match(request).catch(() => null) : null') && serviceWorker.includes('const fallback = cache ? await cache.match(APP_INDEX).catch(() => null) : null')],
   ['Startup recovery unregisters only this app scope', watchdog.includes("const appScope = new URL('./', window.location.href).href") && watchdog.includes('registration.scope === appScope')],
   ['Optional browser storage is guarded against access errors', app.includes('function readLocalSetting(key)') && app.includes('function writeLocalSetting(key, value)') && !app.slice(app.indexOf('export default function App()')).includes('localStorage.')],
   ['React entry point marks successful bootstrap', main.includes("dataset.skycallBooted = 'true'")],
