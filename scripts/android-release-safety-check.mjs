@@ -4,6 +4,10 @@ const manifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'ut
 const gradle = fs.readFileSync('android/app/build.gradle', 'utf8');
 const config = fs.readFileSync('android/app/src/main/java/app/skycall/mobile/SkyCallConfig.java', 'utf8');
 const chat = fs.readFileSync('src/Chat.jsx', 'utf8');
+const app = fs.readFileSync('src/App.jsx', 'utf8');
+const main = fs.readFileSync('src/main.jsx', 'utf8');
+const html = fs.readFileSync('index.html', 'utf8');
+const watchdog = fs.readFileSync('public/startup-watchdog.js', 'utf8');
 const webManifest = fs.readFileSync('public/manifest.webmanifest', 'utf8');
 const launcher = fs.readFileSync('android/app/src/main/res/mipmap/ic_launcher.xml', 'utf8');
 const adaptiveLauncher = fs.readFileSync('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml', 'utf8');
@@ -30,6 +34,11 @@ const checks = [
   ['Adaptive Android launcher background is white', /#FFFFFF/.test(launcherColors)],
   ['Adaptive Android launcher includes a monochrome themed-icon layer', /<monochrome/.test(adaptiveLauncher) && /ic_launcher_monochrome/.test(adaptiveLauncher) && /#FFFFFFFF/.test(launcherMonochrome)],
   ['Adaptive Android artwork stays within the recommended safe zone', /android:scaleX="0\.80"/.test(launcherForeground) && /android:scaleY="0\.80"/.test(launcherForeground) && /android:scaleX="0\.80"/.test(launcherMonochrome) && /android:scaleY="0\.80"/.test(launcherMonochrome)],
+  ['Auth startup has a finite recovery timeout', /setTimeout\\(\\(\\) => \\{[\\s\\S]*?setLoading\\(false\\);[\\s\\S]*?\\}, 10000\\)/.test(app)],
+  ['Auth startup timeout is cleared on resolution and unmount', /clearTimeout\\(authBootTimeout\\)/.test(app)],
+  ['HTML includes a startup watchdog and alternate web entry', /startup-watchdog\\.js/.test(html) && /github\\.io\\/SkyCall/.test(html)],
+  ['Startup watchdog displays recovery instead of a permanent splash', /SKYCALL_STARTUP_TIMEOUT_MS/.test(watchdog) && /SkyCall couldn.t start/.test(watchdog) && /location\\.reload/.test(watchdog)],
+  ['React entry point marks successful bootstrap', /dataset\\.skycallBooted = 'true'/.test(main)],
   ['Chat privacy notice has dismissible state', /encryptionNoticeDismissed,setEncryptionNoticeDismissed\]\s*=\s*useState\(false\)/.test(chat)],
   ['Chat privacy notice is conditionally displayed', /!encryptionNoticeDismissed\s*&&\s*<div className="chat-security-warning"/.test(chat)],
   ['Chat privacy notice has an accessible close button', /onClick=\{\(\)\s*=>\s*setEncryptionNoticeDismissed\(true\)\}\s+aria-label="Close privacy and encryption notice"/.test(chat)],
