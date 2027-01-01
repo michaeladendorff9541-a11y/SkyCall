@@ -54,10 +54,14 @@ let manifest;
 // Never treat a placeholder or an empty association as a successful TWA verification.
 {
   const { response } = await get('/.well-known/assetlinks.json');
-  if (response.status === 404) {
-    report.checks.digitalAssetLinks = 'not-published-yet (expected before release signing)';
+  const contentType = response.headers.get('content-type') || '';
+  if (response.status === 404 || contentType.includes('text/html')) {
+    report.checks.digitalAssetLinks = response.status === 404
+      ? 'not-published-yet (expected before release signing)'
+      : 'not-published-yet (SPA fallback returned HTML; not a valid association)';
   } else {
     assert(response.status === 200, `Digital Asset Links returned unexpected HTTP ${response.status}`);
+    assert(contentType.includes('json'), 'Digital Asset Links endpoint did not return JSON.');
     const links = await response.json();
     assert(Array.isArray(links) && links.length > 0, 'Digital Asset Links must be a non-empty JSON array.');
     const valid = links.some(item =>
