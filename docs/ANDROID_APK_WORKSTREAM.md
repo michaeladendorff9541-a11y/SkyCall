@@ -40,7 +40,16 @@ A read-only inspection of the connected Cloudflare account found:
 - The Worker currently has no configured bindings and no custom Worker domains attached.
 - The repository's `wrangler.jsonc` points its static assets directory at `./dist`.
 
-This makes the workers.dev origin a strong no-cost candidate for hosting both the SkyCall web app at `/` and the eventual `/.well-known/assetlinks.json` file. It does **not** yet prove that the public origin responds correctly: direct HTTP inspection from the current assistant environment was unavailable. The next safe check is to test the root app, web manifest, and a harmless static verification-path test on an isolated preview before choosing this as the TWA host.
+This makes the workers.dev origin a strong no-cost candidate for the TWA host. An automated, read-only HTTPS preflight run from GitHub Actions has now confirmed:
+
+- `/` returns the SkyCall app HTML and root-relative built assets.
+- `/manifest.webmanifest` returns valid JSON with the expected SkyCall name, standalone display mode, and portrait orientation.
+- The manifest's 512px launcher icon is reachable and has a valid PNG signature.
+- `/.well-known/assetlinks.json` currently returns the SPA fallback HTML, **not** a Digital Asset Links JSON document. The association is therefore not configured and TWA verification is not yet possible.
+
+The corrected preflight reports this missing association accurately and exits successfully for the pre-release state. The GitHub Pages build also passed in the same PR check; its deploy job was skipped because this is a pull request. No production Pages deployment or Worker production change was made.
+
+The next step is to generate the Bubblewrap Android project and add the real root-level Digital Asset Links JSON only after the permanent package ID and release certificate fingerprint are known. Do not use an empty or placeholder association.
 
 Do not repurpose or change the existing Worker production deployment as part of this feasibility check. Its Git-connected preview system automatically creates isolated PR preview deployments; those previews are not the production Worker.
 
