@@ -1,4 +1,5 @@
-const CACHE_NAME = 'skycall-shell-v12';
+const CACHE_PREFIX = 'skycall-shell-';
+const CACHE_NAME = 'skycall-shell-v13';
 const APP_BASE = new URL('./', self.registration.scope).pathname;
 const APP_INDEX = `${APP_BASE}index.html`;
 const APP_SHELL = [
@@ -16,10 +17,17 @@ self.addEventListener('install', event => {
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    try {
+      const keys = await caches.keys();
+      await Promise.all(keys
+        .filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+        .map(key => caches.delete(key)));
+    } catch (error) {
+      console.warn('SkyCall could not clean up an old app cache:', error);
+    }
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', event => {
@@ -27,24 +35,43 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).then(response => {
-      const copy = response.clone();
-      caches.open(CACHE_NAME).then(cache => cache.put(APP_INDEX, copy));
-      return response;
-    }).catch(() => caches.match(APP_INDEX)));
-    return;
-  }
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME).catch(error => {
+      console.warn('SkyCall cache storage is unavailable; using the network:', error);
+      return null;
+    });
 
-  event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
-    if (response.ok && (url.pathname.startsWith(`${APP_BASE}assets/`) || url.pathname.startsWith(`${APP_BASE}icons/`))) {
-      const copy = response.clone();
-      caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+    if (request.mode === 'navigate') {
+      try {
+        const response = await fetch(request);
+        if (response.ok && cache) {
+          await cache.put(APP_INDEX, response.clone()).catch(error => {
+            console.warn('SkyCall could not cache the app page:', error);
+          });
+        }
+        return response;
+      } catch {
+        const fallback = cache ? await cache.match(APP_INDEX).catch(() => null) : null;
+        if (fallback) return fallback;
+        throw new Error('SkyCall is offline and no cached app page is available.');
+      }
+    }
+
+    const cached = cache ? await cache.match(request).catch(() => null) : null;
+    if (cached) return cached;
+
+    const response = await fetch(request);
+    if (response.ok && cache && (
+      url.pathname.startsWith(`${APP_BASE}assets/`) ||
+      url.pathname.startsWith(`${APP_BASE}icons/`)
+    )) {
+      await cache.put(request, response.clone()).catch(error => {
+        console.warn('SkyCall could not cache an app asset:', error);
+      });
     }
     return response;
-  })));
+  })());
 });
-
 
 self.addEventListener('push', event => {
   let payload = {};

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 const origin = process.env.SKYCALL_ANDROID_ORIGIN || 'https://skycall.michael-adendorff9541.workers.dev';
 const base = new URL(origin);
 const buildDir = process.env.SKYCALL_BUILD_DIR || 'dist';
+const expectedAndroidFingerprint = '00:15:FF:27:09:6A:77:7F:E9:A2:E2:C1:DD:1C:BF:59:F9:CB:56:D9:51:7F:7F:4C:BC:B0:BD:8C:F4:C0:61:66';
 
 if (base.protocol !== 'https:' || base.pathname !== '/' || base.search || base.hash) {
   throw new Error('SKYCALL_ANDROID_ORIGIN must be an HTTPS origin with no path, query, or fragment.');
@@ -146,7 +147,7 @@ if (process.env.SKYCALL_SKIP_REMOTE_CHECK !== 'true') {
         item?.target?.namespace === 'android_app' &&
         item?.target?.package_name === 'app.skycall.mobile' &&
         Array.isArray(item?.target?.sha256_cert_fingerprints) &&
-        item.target.sha256_cert_fingerprints.length > 0 &&
+        item.target.sha256_cert_fingerprints.includes(expectedAndroidFingerprint) &&
         item.target.sha256_cert_fingerprints.every(value => /^[A-F0-9:]{95}$/.test(value))
       );
       assert(valid, 'Digital Asset Links has no valid SkyCall Android app association.');

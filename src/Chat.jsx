@@ -46,12 +46,14 @@ export default function Chat({session,onClose}) {
       if(error)throw error;
       if(profileError)throw profileError;
       setProfiles(Object.fromEntries((data||[]).map(p=>[p.user_id,p.account_code])));
-      const visibleProfiles={};
-      for(const p of profileRows||[]) {
+      const visibleProfiles=Object.fromEntries(await Promise.all((profileRows||[]).map(async p=>{
         let avatar_url='';
-        if(p.avatar_path){const {data:signed,error:signedError}=await supabase.storage.from('skycall-avatars').createSignedUrl(p.avatar_path,3600);if(!signedError)avatar_url=signed?.signedUrl||'';}
-        visibleProfiles[p.user_id]={...p,avatar_url};
-      }
+        if(p.avatar_path){
+          const {data:signed,error:signedError}=await supabase.storage.from('skycall-avatars').createSignedUrl(p.avatar_path,3600);
+          if(!signedError)avatar_url=signed?.signedUrl||'';
+        }
+        return [p.user_id,{...p,avatar_url}];
+      })));
       setMemberProfiles(visibleProfiles);
       const {data:progressRows,error:progressError}=await supabase.from('skycall_friendship_progress').select('member_low,member_high,message_count').or('member_low.eq.'+uid+',member_high.eq.'+uid);
       if(progressError)throw progressError;
@@ -113,7 +115,7 @@ export default function Chat({session,onClose}) {
   const friendshipStarColors=['#b9aa9a','#b58b76','#b68c9a','#9a9bb8','#8b9d91','#c28d79','#9a8eb8','#c39b63','#b47c8e'];
   const FriendshipBadge=({level=0})=><span className="friendship-badge" title={"Friendship level "+level} aria-label={"Friendship level "+level}><Heart className="friendship-badge-heart" size={25} strokeWidth={1.45}/><Star className="friendship-badge-star" size={11} strokeWidth={1.55} style={{color:friendshipStarColors[level]||friendshipStarColors[0]}}/></span>;
 
-  const PersonMark=({id})=><span className="chat-avatar">{personAvatar(id)?<img src={personAvatar(id)} alt=""/>:<Users size={17}/>}</span>;
+  const PersonMark=({id})=><span className="chat-avatar">{personAvatar(id)?<img src={personAvatar(id)} alt="" loading="lazy" decoding="async"/>:<Users size={17}/>}</span>;
   const chatName=c=>c.kind==='group'?(c.title||'Group chat'):personLabel((c.memberIds||[]).find(id=>id!==uid));
   const sorted=useMemo(()=>[...conversations].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)),[conversations]);
 

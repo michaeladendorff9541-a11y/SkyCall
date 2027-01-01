@@ -1,0 +1,75 @@
+name: Validate SkyCall Android release without signing
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.js'
+      - 'wrangler.jsonc'
+      - 'scripts/android-release-safety-check.mjs'
+      - 'src/Chat.jsx'
+      - 'src/App.jsx'
+      - 'src/main.jsx'
+      - 'index.html'
+      - 'public/startup-watchdog.js'
+      - 'public/sw.js'
+      - '.github/workflows/android-apk-release.yml'
+      - '.github/workflows/android-apk-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-release-variant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Prepare Android SDK
+        shell: bash
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.9'
+
+      - name: Run Android safety checks
+        run: node scripts/android-release-safety-check.mjs
+
+      - name: Build unsigned release variant without signing secrets
+        run: gradle --no-daemon -p android testDebugUnitTest lintDebug assembleRelease
+
+      - name: Verify release package identity and label independently
+        shell: bash
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/skycall-badging.txt"
+          grep -Fq "package: name='app.skycall.mobile'" "$RUNNER_TEMP/skycall-badging.txt"
+          grep -Fq "application-label:'SkyCall'" "$RUNNER_TEMP/skycall-badging.txt"
