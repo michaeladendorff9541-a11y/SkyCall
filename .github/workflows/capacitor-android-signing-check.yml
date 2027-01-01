@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - architecture/capacitor-foundation
+      - main
     paths:
       - '.github/workflows/capacitor-android-signing-check.yml'
       - 'capacitor/android/**'
@@ -21,7 +22,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: skycall-capacitor-signing-check
@@ -141,6 +142,23 @@ jobs:
             capacitor/android/app/build/outputs/apk/release/app-release.apk.sha256
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish Android test APK to GitHub Releases
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: skycall-android-test
+          name: SkyCall Android Test APK
+          body: |
+            Usable test APK for Android devices only.
+
+            This is a testing build and may contain bugs or unfinished features. It is not an iPhone/iOS install or a final public release.
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          files: |
+            capacitor/android/app/build/outputs/apk/release/app-release.apk
+            capacitor/android/app/build/outputs/apk/release/app-release.apk.sha256
 
       - name: Remove temporary signing key
         if: always()
