@@ -1,4 +1,4 @@
-const CACHE_NAME = 'skycall-shell-v11';
+const CACHE_NAME = 'skycall-shell-v12';
 const APP_BASE = new URL('./', self.registration.scope).pathname;
 const APP_INDEX = `${APP_BASE}index.html`;
 const APP_SHELL = [
@@ -42,6 +42,45 @@ self.addEventListener('fetch', event => {
     }
     return response;
   })));
+});
+
+
+self.addEventListener('push', event => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { body: 'You have a new update.' };
+  }
+  const title = typeof payload.title === 'string' ? payload.title : 'SkyCall';
+  const body = typeof payload.body === 'string' ? payload.body : 'You have a new update.';
+  const requestedPath = typeof payload.url === 'string' && payload.url.startsWith('/') && !payload.url.startsWith('//')
+    ? payload.url : APP_BASE;
+  event.waitUntil(self.registration.showNotification(title, {
+    body,
+    icon: `${APP_BASE}icons/icon-512.png`,
+    badge: `${APP_BASE}icons/icon-512.png`,
+    tag: typeof payload.tag === 'string' ? payload.tag : 'skycall-update',
+    renotify: false,
+    data: { path: requestedPath }
+  }));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const requestedPath = event.notification.data?.path;
+  const safePath = typeof requestedPath === 'string' && requestedPath.startsWith('/') && !requestedPath.startsWith('//')
+    ? requestedPath : APP_BASE;
+  const targetUrl = new URL(safePath, self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async clients => {
+    for (const client of clients) {
+      if (new URL(client.url).origin === self.location.origin) {
+        if ('navigate' in client) await client.navigate(targetUrl);
+        return client.focus();
+      }
+    }
+    return self.clients.openWindow(targetUrl);
+  }));
 });
 
 self.addEventListener('message', event => {
