@@ -4,6 +4,25 @@ import App from './App';
 import './styles.css';
 import './device-layout.css';
 
+// Distinguish the installed PWA from a normal browser tab without changing
+// authentication, routing, or shared app data.
+function syncInstalledMode() {
+  const standaloneQuery = window.matchMedia('(display-mode: standalone)');
+  const isInstalled = standaloneQuery.matches || window.navigator.standalone === true;
+  document.documentElement.classList.toggle('is-installed-app', isInstalled);
+  document.documentElement.dataset.appMode = isInstalled ? 'installed' : 'browser';
+}
+
+syncInstalledMode();
+const standaloneQuery = window.matchMedia('(display-mode: standalone)');
+if (standaloneQuery.addEventListener) {
+  standaloneQuery.addEventListener('change', syncInstalledMode);
+} else if (standaloneQuery.addListener) {
+  // Compatibility fallback for older Safari versions.
+  standaloneQuery.addListener(syncInstalledMode);
+}
+window.addEventListener('pageshow', syncInstalledMode);
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />

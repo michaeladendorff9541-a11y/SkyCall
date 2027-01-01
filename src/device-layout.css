@@ -209,3 +209,181 @@ textarea,
   -webkit-user-modify: read-only;
   user-modify: read-only;
 }
+
+
+/* Installed-PWA refinements: only active when launched from the home screen. */
+html.is-installed-app,
+html.is-installed-app body {
+  min-height: 100%;
+  min-height: 100dvh;
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.is-installed-app #root,
+html.is-installed-app .app-shell,
+html.is-installed-app .auth-shell,
+html.is-installed-app .loading {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+html.is-installed-app .topbar {
+  top: 0;
+  padding-top: max(0px, env(safe-area-inset-top, 0px));
+}
+
+html.is-installed-app button,
+html.is-installed-app a,
+html.is-installed-app .icon-button,
+html.is-installed-app .filter,
+html.is-installed-app .soft-button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.is-installed-app button:focus-visible,
+html.is-installed-app a:focus-visible,
+html.is-installed-app input:focus-visible,
+html.is-installed-app textarea:focus-visible,
+html.is-installed-app select:focus-visible {
+  outline: 2px solid #a98e72;
+  outline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+  html.is-installed-app .main-content {
+    padding-top: 28px;
+    padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  }
+
+  html.is-installed-app .topbar {
+    min-height: calc(64px + env(safe-area-inset-top, 0px));
+  }
+
+  html.is-installed-app .icon-button,
+  html.is-installed-app .round-action {
+    min-width: 42px;
+    min-height: 42px;
+  }
+
+  html.is-installed-app .modal-backdrop {
+    align-items: end;
+    padding: max(10px, env(safe-area-inset-top, 0px)) 10px
+      max(10px, env(safe-area-inset-bottom, 0px));
+  }
+
+  html.is-installed-app .modal {
+    width: 100%;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 20px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-bottom-right-radius: 16px;
+    border-bottom-left-radius: 16px;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .product-card:hover {
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+
+/* Installed mobile header: two compact rows prevent navigation clipping.
+   The same rules apply to Android and iOS standalone PWAs. */
+@media (max-width: 700px) {
+  html.is-installed-app .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px 8px;
+    height: auto;
+    min-height: 0;
+    padding: max(10px, env(safe-area-inset-top, 0px))
+      max(12px, env(safe-area-inset-right, 0px))
+      10px max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  html.is-installed-app .topbar > .brand {
+    flex: 0 0 100%;
+    min-width: 0;
+    font-size: 21px;
+  }
+
+  html.is-installed-app .top-actions {
+    display: grid;
+    grid-template-columns: 42px 42px minmax(0, 1fr) 42px;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  html.is-installed-app .top-actions > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  html.is-installed-app .top-actions .chat-open-button,
+  html.is-installed-app .top-actions .guide-button,
+  html.is-installed-app .top-actions .update-app-button,
+  html.is-installed-app .top-actions > .icon-button {
+    width: 42px;
+    min-width: 42px;
+    min-height: 42px;
+    justify-content: center;
+    padding: 8px;
+  }
+
+  html.is-installed-app .top-actions .chat-open-button span,
+  html.is-installed-app .top-actions .guide-button span,
+  html.is-installed-app .top-actions .update-app-button span {
+    display: none;
+  }
+
+  html.is-installed-app .top-actions .country-picker {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+  }
+
+  html.is-installed-app .top-actions .country-picker select {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  html.is-installed-app .top-actions .profile-trigger {
+    grid-column: 1 / span 3;
+    width: 100%;
+    max-width: none;
+    min-height: 42px;
+  }
+
+  html.is-installed-app .top-actions .profile-trigger > span:last-child {
+    max-width: none;
+  }
+
+  html.is-installed-app .top-actions > .icon-button {
+    grid-column: 4;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 360px) {
+  html.is-installed-app .top-actions {
+    grid-template-columns: 40px 40px minmax(0, 1fr) 40px;
+    gap: 5px;
+  }
+
+  html.is-installed-app .top-actions .chat-open-button,
+  html.is-installed-app .top-actions .guide-button,
+  html.is-installed-app .top-actions .update-app-button,
+  html.is-installed-app .top-actions > .icon-button {
+    width: 40px;
+    min-width: 40px;
+  }
+}
