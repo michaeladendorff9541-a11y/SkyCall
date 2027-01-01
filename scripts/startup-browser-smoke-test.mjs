@@ -61,15 +61,23 @@ try {
   if (runtimeErrors.length) throw new Error('Browser runtime errors during cold start: ' + runtimeErrors.join(' | '));
   console.log('PASS cold browser startup: React booted and loading screen cleared.');
 
-  // Once controlled, the installed PWA shell should still open when offline.
-  await normal.evaluate(() => new Promise((resolve, reject) => {
-    if (navigator.serviceWorker.controller) return resolve(true);
-    const timeout = window.setTimeout(() => reject(new Error('Service worker did not take control after startup.')), 10000);
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      window.clearTimeout(timeout);
-      resolve(true);
-    }, { once: true });
-  }));
+  // Wait for the first install to finish, then reload once so the page is
+  // definitely controlled before simulating a lost network connection.
+  const workerState = await normal.evaluate(async () => {
+    if (!('serviceWorker' in navigator)) return { supported: false };
+    const registration = await navigator.serviceWorker.ready;
+    return {
+      supported: true,
+      scope: registration.scope,
+      active: registration.active?.state || 'missing',
+      controlledBeforeReload: Boolean(navigator.serviceWorker.controller),
+    };
+  });
+  if (!workerState.supported || workerState.active !== 'activated') {
+    throw new Error('SkyCall service worker did not activate: ' + JSON.stringify(workerState));
+  }
+  await normal.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+  await normal.waitForFunction(() => Boolean(navigator.serviceWorker?.controller), null, { timeout: 15000 });
   await normal.context().setOffline(true);
   try {
     await normal.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
