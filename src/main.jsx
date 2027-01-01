@@ -57,6 +57,8 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     </StartupErrorBoundary>
   </React.StrictMode>
 );
+// Let the external watchdog know the application entry point ran successfully.
+document.documentElement.dataset.skycallBooted = 'true';
 
 let deferredInstallPrompt = null;
 window.addEventListener('beforeinstallprompt', event => {
