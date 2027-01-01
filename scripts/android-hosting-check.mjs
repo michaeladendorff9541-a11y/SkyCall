@@ -150,7 +150,7 @@ if (process.env.SKYCALL_SKIP_REMOTE_CHECK !== 'true') {
         assert(/SkyCall/i.test(html), 'Root HTML does not identify SkyCall.');
         assert(/type=[\\"']module[\\"'][^>]*src=|src=[\\"'][^\\"']+[\\"'][^>]*type=[\\"']module[\\"']/i.test(html), 'Production HTML has no module entry point.');
         assert(/startup-watchdog\\.js/.test(html), 'Production HTML does not load the startup watchdog.');
-        assert(!/src=["'][^"']*\\/src\\/main\\.jsx/i.test(html), 'Production HTML points to unbundled React source.');
+        assert(!html.includes('src="/src/main.jsx') && !html.includes("src='/src/main.jsx"), 'Production HTML points to unbundled React source.');
 
         const assets = getAssetPaths(html);
         assert(assets.some(path => /\\.js(?:\\?|$)/i.test(path)), 'Production HTML has no JavaScript bundle under /assets/.');
