@@ -19,6 +19,7 @@ export default function Chat({session,onClose}) {
   const [groupTitle,setGroupTitle]=useState('');
   const [selected,setSelected]=useState([]);
   const [memberProfiles,setMemberProfiles]=useState({});
+  const [friendshipProgress,setFriendshipProgress]=useState({});
 
   const refresh=useCallback(async()=>{
     const [codeResult,linkResult,chatResult]=await Promise.all([
@@ -50,7 +51,12 @@ export default function Chat({session,onClose}) {
         visibleProfiles[p.user_id]={...p,avatar_url};
       }
       setMemberProfiles(visibleProfiles);
-    } else setProfiles({});
+      const {data:progressRows,error:progressError}=await supabase.from('skycall_friendship_progress').select('member_low,member_high,message_count').or('member_low.eq.'+uid+',member_high.eq.'+uid);
+      if(progressError)throw progressError;
+      const progress={};
+      for(const row of progressRows||[]){const other=row.member_low===uid?row.member_high:row.member_low;progress[other]=Number(row.message_count)||0;}
+      setFriendshipProgress(progress);
+    } else { setProfiles({}); setMemberProfiles({}); setFriendshipProgress({}); }
     setConversations((chatResult.data||[]).map(c=>({...c,memberIds:(c.skycall_chat_members||[]).map(m=>m.user_id)})));
   },[uid]);
 
@@ -82,6 +88,8 @@ export default function Chat({session,onClose}) {
   const personLabel=id=>memberProfiles[id]?.display_name||profiles[id]||('SkyCall member '+String(id||'').slice(0,5).toUpperCase());
   const personAvatar=id=>memberProfiles[id]?.avatar_url||'';
   const personStatus=id=>memberProfiles[id]?.status||'';
+  const friendshipLevel=count=>count>=1000?{level:8,name:'Always in Good Company'}:count>=600?{level:7,name:'A Familiar Home'}:count>=300?{level:6,name:'Dear to Me'}:count>=150?{level:5,name:'Close Companions'}:count>=75?{level:4,name:'Trusted Company'}:count>=30?{level:3,name:'Little Companions'}:count>=10?{level:2,name:'Friendly Company'}:count>=1?{level:1,name:'Familiar Faces'}:{level:0,name:'New Connection'};
+  const personFriendship=id=>friendshipLevel(friendshipProgress[id]||0);
   const PersonMark=({id})=><span className="chat-avatar">{personAvatar(id)?<img src={personAvatar(id)} alt=""/>:<Users size={17}/>}</span>;
   const chatName=c=>c.kind==='group'?(c.title||'Group chat'):personLabel((c.memberIds||[]).find(id=>id!==uid));
   const sorted=useMemo(()=>[...conversations].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)),[conversations]);
@@ -161,7 +169,7 @@ export default function Chat({session,onClose}) {
         <strong>Security notice — end-to-end encryption is currently unavailable</strong>
         <p>SkyCall's dedicated messaging server is still being prepared. Messages are not end-to-end encrypted. Please keep personal information to a minimum and do not share passwords, financial details, private documents, or other sensitive information.</p>
       </div>
-      {active?<><div className="chat-subhead"><button className="text-button" onClick={()=>setActive(null)}><ArrowLeft size={16}/> All chats</button><strong>{chatName(active)}</strong><span><ShieldCheck size={14}/> Temporary · not E2EE</span></div>
+      {active?<><div className="chat-subhead"><button className="text-button" onClick={()=>setActive(null)}><ArrowLeft size={16}/> All chats</button><strong>{chatName(active)}</strong>{active.kind==='direct'&&<span className="chat-friendship-label">{personFriendship((active.memberIds||[]).find(id=>id!==uid)).name} · Level {personFriendship((active.memberIds||[]).find(id=>id!==uid)).level}</span>}<span><ShieldCheck size={14}/> Temporary · not E2EE</span></div>
         <div className="chat-messages" aria-live="polite">
           {messages.length===0?<div className="chat-encryption-hold"><MessageCircle size={26}/><strong>No messages yet</strong><p>Send a message to start the conversation. Remember that temporary messages are not end-to-end encrypted.</p></div>:messages.map(message=><article key={message.id} className={'chat-bubble '+(message.sender_id===uid?'mine':'theirs')}><p>{message.body}</p><time>{message.sender_id===uid?'You':'Member'} · {new Date(message.created_at).toLocaleString()}</time></article>)}
         </div>
@@ -171,9 +179,9 @@ export default function Chat({session,onClose}) {
         <form className="chat-add-form" onSubmit={addByCode}><input value={codeInput} onChange={e=>setCodeInput(e.target.value)} placeholder="Enter a SkyCall account code" aria-label="SkyCall account code"/><button className="primary" disabled={!codeInput.trim()||busy}><Plus size={16}/> Connect</button></form>
         {requests.length>0&&<section className="chat-section"><h3>Connection requests</h3>{requests.map(r=><div className="chat-person" key={r.id}><span>Someone wants to connect with you</span><div><button className="primary" disabled={busy} onClick={()=>answerRequest(r.id,true)}><Check size={14}/> Accept</button><button className="secondary" disabled={busy} onClick={()=>answerRequest(r.id,false)}>Decline</button></div></div>)}</section>}
         <section className="chat-section"><div className="chat-section-head"><h3>Your connections</h3><button className="secondary" disabled={!connections.length} onClick={()=>setGroupOpen(true)}><Users size={15}/> New group</button></div>
-          {connections.length===0?<p className="chat-empty">No connections yet. Exchange SkyCall codes to get started.</p>:connections.map(c=><div className="chat-person" key={c.id}><div className="chat-person-identity"><PersonMark id={c.other}/><span><strong>{personLabel(c.other)}</strong>{personStatus(c.other)&&<small>{personStatus(c.other)}</small>}</span></div><button className="primary" disabled={busy} onClick={()=>openDirect(c.other)}><MessageCircle size={15}/> Message</button></div>)}
+          {connections.length===0?<p className="chat-empty">No connections yet. Exchange SkyCall codes to get started.</p>:connections.map(c=><div className="chat-person" key={c.id}><div className="chat-person-identity"><PersonMark id={c.other}/><span><strong>{personLabel(c.other)}</strong><small className="friendship-level">{personFriendship(c.other).name}{personFriendship(c.other).level>0?' · Level '+personFriendship(c.other).level:''}</small>{personStatus(c.other)&&<small>{personStatus(c.other)}</small>}</span></div><button className="primary" disabled={busy} onClick={()=>openDirect(c.other)}><MessageCircle size={15}/> Message</button></div>)}
         </section>
-        <section className="chat-section"><h3>Your conversations</h3>{sorted.length===0?<p className="chat-empty">Your private and group chats will appear here.</p>:sorted.map(c=><button className="chat-list-item" key={c.id} onClick={()=>setActive(c)}>{c.kind==='group'?<span className="chat-avatar"><Users size={17}/></span>:<PersonMark id={(c.memberIds||[]).find(id=>id!==uid)}/>}<span><strong>{chatName(c)}</strong><small>{c.kind==='group'?(c.memberIds.length+' members'):(personStatus((c.memberIds||[]).find(id=>id!==uid))||'Private conversation')}</small></span><span className="chat-chevron">›</span></button>)}</section>
+        <section className="chat-section"><h3>Your conversations</h3>{sorted.length===0?<p className="chat-empty">Your private and group chats will appear here.</p>:sorted.map(c=><button className="chat-list-item" key={c.id} onClick={()=>setActive(c)}>{c.kind==='group'?<span className="chat-avatar"><Users size={17}/></span>:<PersonMark id={(c.memberIds||[]).find(id=>id!==uid)}/>}<span><strong>{chatName(c)}</strong><small>{c.kind==='group'?(c.memberIds.length+' members'):(personFriendship((c.memberIds||[]).find(id=>id!==uid)).name+' · Level '+personFriendship((c.memberIds||[]).find(id=>id!==uid)).level)}</small></span><span className="chat-chevron">›</span></button>)}</section>
       </div>}
       {groupOpen&&<div className="chat-group-backdrop"><form className="chat-group-dialog" onSubmit={makeGroup}><div className="chat-section-head"><h3>Create a group chat</h3><button type="button" className="icon-button" onClick={()=>setGroupOpen(false)} aria-label="Close"><X size={18}/></button></div><label>Group name<input value={groupTitle} onChange={e=>setGroupTitle(e.target.value)} maxLength={60} placeholder="Our little group"/></label><p className="chat-group-help">Choose up to 9 accepted connections. Only selected members can read the group.</p>{connections.map(c=><label className="chat-check" key={c.id}><input type="checkbox" checked={selected.includes(c.other)} onChange={e=>setSelected(old=>e.target.checked?[...old,c.other]:old.filter(x=>x!==c.other))}/>{personLabel(c.other)}</label>)}<button className="primary" disabled={!selected.length||busy}>Create group</button></form></div>}
     </section>
