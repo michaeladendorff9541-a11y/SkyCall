@@ -52,14 +52,23 @@ export function validateDiscoverItem(input = {}) {
     try {
       const parsed = new URL(item.source_url);
       if (parsed.protocol !== 'https:') errors.source_url = 'Use a secure HTTPS link.';
+      else if (parsed.username || parsed.password) errors.source_url = 'Remove embedded login details from the link.';
       else if (item.source_url.length > 2048) errors.source_url = 'Keep the link to 2,048 characters or fewer.';
     } catch {
       errors.source_url = 'Enter a valid HTTPS link.';
     }
   }
 
-  if (item.release_date && !/^\\d{4}-\\d{2}-\\d{2}$/.test(item.release_date)) {
-    errors.release_date = 'Enter a valid release date.';
+  if (item.release_date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(item.release_date)) {
+      errors.release_date = 'Enter a valid release date.';
+    } else {
+      const [year, month, day] = item.release_date.split('-').map(Number);
+      const date = new Date(Date.UTC(year, month - 1, day));
+      if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+        errors.release_date = 'Enter a valid release date.';
+      }
+    }
   }
 
   if (item.country_code && !/^[A-Z]{2}$/.test(item.country_code)) {
