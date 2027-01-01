@@ -23,9 +23,38 @@ if (standaloneQuery.addEventListener) {
 }
 window.addEventListener('pageshow', syncInstalledMode);
 
+class StartupErrorBoundary extends React.Component {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error, info) {
+    console.error('SkyCall failed while rendering:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <main className="startup-failure" role="alert">
+          <div>
+            <h1>SkyCall couldn't finish loading</h1>
+            <p>Please check your connection and try again.</p>
+            <button type="button" onClick={() => window.location.reload()}>Reload SkyCall</button>
+          </div>
+        </main>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <StartupErrorBoundary>
+      <App />
+    </StartupErrorBoundary>
   </React.StrictMode>
 );
 
