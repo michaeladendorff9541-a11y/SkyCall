@@ -10,6 +10,7 @@ const html = fs.readFileSync('index.html', 'utf8');
 const watchdog = fs.readFileSync('public/startup-watchdog.js', 'utf8');
 const serviceWorker = fs.readFileSync('public/sw.js', 'utf8');
 const webManifest = fs.readFileSync('public/manifest.webmanifest', 'utf8');
+const assetLinks = fs.readFileSync('public/.well-known/assetlinks.json', 'utf8');
 const launcher = fs.readFileSync('android/app/src/main/res/mipmap/ic_launcher.xml', 'utf8');
 const adaptiveLauncher = fs.readFileSync('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml', 'utf8');
 const launcherForeground = fs.readFileSync('android/app/src/main/res/drawable/ic_launcher_foreground.xml', 'utf8');
@@ -25,6 +26,7 @@ const checks = [
   ['Portrait orientation', /android:screenOrientation="portrait"/.test(manifest)],
   ['Internet permission declared', /android\.permission\.INTERNET/.test(manifest)],
   ['Expected package ID', /applicationId 'app\.skycall\.mobile'/.test(gradle)],
+  ['Digital Asset Links matches the permanent release signing identity', assetLinks.includes('app.skycall.mobile') && assetLinks.includes('00:15:FF:27:09:6A:77:7F:E9:A2:E2:C1:DD:1C:BF:59:F9:CB:56:D9:51:7F:7F:4C:BC:B0:BD:8C:F4:C0:61:66')],
   ['Manifest label uses build variant placeholder', /android:label="\$\{appLabel\}"/.test(manifest)],
   ['Release build has a dedicated SkyCall label', /manifestPlaceholders = \[appLabel: 'SkyCall'\]/.test(gradle)],
   ['Release signing is supplied through environment only', /ANDROID_KEYSTORE_PASSWORD/.test(gradle) && /ANDROID_KEY_PASSWORD/.test(gradle)],
