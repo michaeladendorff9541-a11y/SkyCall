@@ -8,6 +8,7 @@ const app = fs.readFileSync('src/App.jsx', 'utf8');
 const main = fs.readFileSync('src/main.jsx', 'utf8');
 const html = fs.readFileSync('index.html', 'utf8');
 const watchdog = fs.readFileSync('public/startup-watchdog.js', 'utf8');
+const serviceWorker = fs.readFileSync('public/sw.js', 'utf8');
 const webManifest = fs.readFileSync('public/manifest.webmanifest', 'utf8');
 const launcher = fs.readFileSync('android/app/src/main/res/mipmap/ic_launcher.xml', 'utf8');
 const adaptiveLauncher = fs.readFileSync('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml', 'utf8');
@@ -38,6 +39,7 @@ const checks = [
   ['Auth startup timeout is cleared on resolution and unmount', /clearTimeout\\(authBootTimeout\\)/.test(app)],
   ['HTML includes a startup watchdog and alternate web entry', /startup-watchdog\\.js/.test(html) && /github\\.io\\/SkyCall/.test(html)],
   ['Startup watchdog displays recovery instead of a permanent splash', /SKYCALL_STARTUP_TIMEOUT_MS/.test(watchdog) && /SkyCall couldn.t start/.test(watchdog) && /location\\.reload/.test(watchdog)],
+  ['Service worker precaches the startup watchdog', /startup-watchdog\\.js/.test(serviceWorker)],
   ['React entry point marks successful bootstrap', /dataset\\.skycallBooted = 'true'/.test(main)],
   ['Chat privacy notice has dismissible state', /encryptionNoticeDismissed,setEncryptionNoticeDismissed\]\s*=\s*useState\(false\)/.test(chat)],
   ['Chat privacy notice is conditionally displayed', /!encryptionNoticeDismissed\s*&&\s*<div className="chat-security-warning"/.test(chat)],
