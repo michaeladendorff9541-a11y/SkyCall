@@ -8,6 +8,8 @@ on:
     branches: [main]
     paths:
       - 'android/**'
+      - 'scripts/android-release-safety-check.mjs'
+      - 'src/Chat.jsx'
       - '.github/workflows/android-apk-release.yml'
 
 permissions:
@@ -42,6 +44,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
+      - name: Run Android safety checks
+        run: node scripts/android-release-safety-check.mjs
 
       - name: Build unsigned release variant without signing secrets
         run: gradle --no-daemon -p android testDebugUnitTest lintDebug assembleRelease
