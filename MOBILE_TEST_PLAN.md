@@ -3,7 +3,7 @@
 This checklist covers the installed Progressive Web App (PWA). A successful production build is not a substitute for testing on real devices.
 
 ## Automated checks
-- [ ] GitHub Actions installs dependencies and completes `npm run build`.
+- [ ] GitHub Actions installs dependencies, completes `npm run test:retailers`, `npm run test:interaction`, and `npm run build`.
 - [ ] Confirm the deployed app reports the expected version in About/footer.
 - [ ] Confirm the service worker activates the latest shell cache after an update.
 
@@ -48,3 +48,10 @@ For each device, record model, OS version, browser version, viewport width, app 
 - [ ] Tap a notification; confirm SkyCall opens to its app start page.
 - [ ] Turn notifications off on one device; confirm that device stops receiving pushes.
 - [ ] On iPhone, repeat from the installed Home Screen app on iOS 16.4 or later; browser-tab permission is not a substitute for installed-app testing.
+
+
+## Interaction regression coverage
+- Wishlist search normalises extra spaces and Unicode-compatible text while remaining local and immediate.
+- Realtime chat events are merged by persisted message ID, so an event received during the initial history request cannot create a duplicate bubble.
+- Realtime message bursts coalesce friendship-data refreshes rather than triggering a full refresh for every event.
+- Automated tests do not replace real-device checks for keyboard, safe-area, realtime network interruption, or app resume behaviour.
