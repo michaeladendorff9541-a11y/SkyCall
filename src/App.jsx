@@ -655,28 +655,68 @@ function ProductCard({product:p,onEdit,onToggle,onDelete}) {
 }
 
 function LoadingScreen() {
-  const audioRef = useRef(null);
   useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return undefined;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return undefined;
+
+    let context;
+    let phraseTimer;
     let disposed = false;
-    audio.volume = 0.14;
-    const startBirdsong = () => {
-      if (disposed) return;
-      const playback = audio.play();
-      if (playback && typeof playback.catch === 'function') playback.catch(() => {});
+    let started = false;
+
+    const playNote = (startAt, fromHz, toHz, duration = 0.16) => {
+      if (!context || context.state !== 'running') return;
+      const oscillator = context.createOscillator();
+      const envelope = context.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(fromHz, startAt);
+      oscillator.frequency.exponentialRampToValueAtTime(toHz, startAt + duration);
+      envelope.gain.setValueAtTime(0.0001, startAt);
+      envelope.gain.exponentialRampToValueAtTime(0.035, startAt + 0.018);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+      oscillator.connect(envelope);
+      envelope.connect(context.destination);
+      oscillator.start(startAt);
+      oscillator.stop(startAt + duration + 0.02);
     };
+
+    const playBirdPhrase = () => {
+      if (!context || context.state !== 'running') return;
+      const now = context.currentTime + 0.035;
+      playNote(now, 2850, 2050, 0.17);
+      playNote(now + 0.22, 3150, 2250, 0.14);
+      playNote(now + 0.58, 2700, 1900, 0.18);
+      playNote(now + 0.82, 3300, 2350, 0.15);
+    };
+
+    const startBirdsong = async () => {
+      if (disposed || started) return;
+      try {
+        if (!context) context = new AudioContextClass();
+        await context.resume();
+        if (disposed || context.state !== 'running') return;
+        started = true;
+        playBirdPhrase();
+        phraseTimer = window.setInterval(playBirdPhrase, 2500);
+      } catch {
+        // Browsers may block audio until the visitor taps the loading screen.
+      }
+    };
+
     startBirdsong();
-    document.addEventListener('pointerdown', startBirdsong, { once: true });
+    document.addEventListener('pointerdown', startBirdsong);
+    document.addEventListener('keydown', startBirdsong);
+
     return () => {
       disposed = true;
       document.removeEventListener('pointerdown', startBirdsong);
-      audio.pause();
-      audio.currentTime = 0;
+      document.removeEventListener('keydown', startBirdsong);
+      if (phraseTimer) window.clearInterval(phraseTimer);
+      if (context && context.state !== 'closed') context.close();
     };
   }, []);
+
   return <main className="splash-screen" role="status" aria-label="SkyCall is loading">
-    <audio ref={audioRef} src="https://upload.wikimedia.org/wikipedia/commons/2/2f/Birds_chirping_in_a_garden.ogg" preload="auto" loop aria-hidden="true" />
     <div className="splash-brand">
       <span>SkyCall</span>
       <svg viewBox="0 0 220 68" aria-hidden="true">
