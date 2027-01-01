@@ -29,6 +29,24 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   </React.StrictMode>
 );
 
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  window.dispatchEvent(new Event('skycall-install-available'));
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+});
+window.__skycallInstallApp = async () => {
+  if (!deferredInstallPrompt) return 'unavailable';
+  const promptEvent = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  await promptEvent.prompt();
+  const choice = await promptEvent.userChoice;
+  return choice?.outcome || 'dismissed';
+};
+
 if ('serviceWorker' in navigator) {
   let hadController = Boolean(navigator.serviceWorker.controller);
   let refreshing = false;
@@ -48,6 +66,22 @@ if ('serviceWorker' in navigator) {
         `${import.meta.env.BASE_URL}sw.js`,
         { updateViaCache: 'none' }
       );
+
+      const announceWaitingWorker = () => {
+        if (registration.waiting && navigator.serviceWorker.controller) {
+          window.dispatchEvent(new Event('skycall-update-available'));
+        }
+      };
+      announceWaitingWorker();
+      registration.addEventListener('updatefound', () => {
+        const worker = registration.installing;
+        if (!worker) return;
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+            window.dispatchEvent(new Event('skycall-update-available'));
+          }
+        });
+      });
 
       const checkForUpdate = () => {
         if (document.visibilityState === 'visible') {
