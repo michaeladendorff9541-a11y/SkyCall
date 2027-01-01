@@ -6,6 +6,8 @@ def releaseStorePath = System.getenv('ANDROID_KEYSTORE_PATH')
 def releaseStorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
 def releaseKeyAlias = System.getenv('ANDROID_KEY_ALIAS')
 def releaseKeyPassword = System.getenv('ANDROID_KEY_PASSWORD')
+def ciBuildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+def ciVersionName = System.getenv('GITHUB_RUN_NUMBER') ? "0.1.${ciBuildNumber}" : '0.1.0'
 def hasReleaseSigning = [releaseStorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword]
     .every { value -> value != null && !value.isBlank() }
 
@@ -17,8 +19,8 @@ android {
         applicationId 'app.skycall.mobile'
         minSdk 23
         targetSdk 35
-        versionCode 1
-        versionName '0.1.0'
+        versionCode ciBuildNumber
+        versionName ciVersionName
         manifestPlaceholders = [appLabel: 'SkyCall Test']
     }
 
