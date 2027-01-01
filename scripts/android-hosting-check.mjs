@@ -16,8 +16,46 @@ function assert(condition, message) {
 
 async function get(path) {
   const url = new URL(path, base);
-  const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(20000) });
+  const response = await fetch(url, { redirect: 'follow', cache: 'no-store', signal: AbortSignal.timeout(20000) });
   return { response, url };
+}
+
+const wait = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+
+async function getProductionAsset(path) {
+  const isJavaScript = /\\.js(?:\\?|$)/i.test(path);
+  const isCss = /\\.css(?:\\?|$)/i.test(path);
+  const attempts = 7;
+  let lastResult;
+
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const result = await get(path);
+    const contentType = result.response.headers.get('content-type') || '';
+    const correctType = isJavaScript
+      ? /javascript|ecmascript/i.test(contentType)
+      : isCss ? contentType.includes('text/css') : true;
+
+    if (result.response.status === 200 && correctType) return result;
+
+    lastResult = {
+      url: result.url.href,
+      status: result.response.status,
+      contentType: contentType || '(missing)',
+    };
+    await result.response.body?.cancel().catch(() => {});
+
+    if (attempt < attempts - 1) {
+      // Workers static assets can take a short moment to become visible at
+      // every edge immediately after a deployment. Retry transient SPA
+      // fallbacks, but still fail clearly if the asset never becomes ready.
+      await wait(Math.min(250 * (2 ** attempt), 3000));
+    }
+  }
+
+  throw new Error(
+    `Production asset ${path} was not ready after ${attempts} checks: ` +
+    `HTTP ${lastResult.status}, content type ${lastResult.contentType}, URL ${lastResult.url}`
+  );
 }
 
 function assertJavaScriptBody(body, label) {
@@ -78,11 +116,11 @@ if (process.env.SKYCALL_SKIP_REMOTE_CHECK !== 'true') {
     assert(assets.some(path => /\.js(?:\?|$)/i.test(path)), 'Production HTML has no JavaScript bundle under /assets/.');
     assert(assets.some(path => /\.css(?:\?|$)/i.test(path)), 'Production HTML has no CSS bundle under /assets/.');
     for (const asset of assets) {
-      const { response: assetResponse } = await get(asset);
-      assert(assetResponse.status === 200, `Production asset ${asset} returned HTTP ${assetResponse.status}`);
+      const { response: assetResponse, url: assetUrl } = await getProductionAsset(asset);
+      assert(assetResponse.status === 200, `Production asset ${assetUrl.href} returned HTTP ${assetResponse.status}`);
       const type = assetResponse.headers.get('content-type') || '';
-      if (/\.js(?:\?|$)/i.test(asset)) assert(/javascript|ecmascript/i.test(type), `JavaScript asset has wrong content type: ${type}`);
-      if (/\.css(?:\?|$)/i.test(asset)) assert(type.includes('text/css'), `CSS asset has wrong content type: ${type}`);
+      if (/\.js(?:\?|$)/i.test(asset)) assert(/javascript|ecmascript/i.test(type), `JavaScript asset ${assetUrl.href} has wrong content type: ${type}`);
+      if (/\.css(?:\?|$)/i.test(asset)) assert(type.includes('text/css'), `CSS asset ${assetUrl.href} has wrong content type: ${type}`);
       const body = await assetResponse.text();
       if (/\.js(?:\?|$)/i.test(asset)) assertJavaScriptBody(body, 'Production JavaScript asset ' + asset);
       else assert(body.trim().length > 0, `Production asset is empty: ${asset}`);
