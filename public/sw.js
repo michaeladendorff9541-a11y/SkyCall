@@ -18,10 +18,14 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys
-      .filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
-      .map(key => caches.delete(key)));
+    try {
+      const keys = await caches.keys();
+      await Promise.all(keys
+        .filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+        .map(key => caches.delete(key)));
+    } catch (error) {
+      console.warn('SkyCall could not clean up an old app cache:', error);
+    }
     await self.clients.claim();
   })());
 });
@@ -32,29 +36,32 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
   event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME);
+    const cache = await caches.open(CACHE_NAME).catch(error => {
+      console.warn('SkyCall cache storage is unavailable; using the network:', error);
+      return null;
+    });
 
     if (request.mode === 'navigate') {
       try {
         const response = await fetch(request);
-        if (response.ok) {
+        if (response.ok && cache) {
           await cache.put(APP_INDEX, response.clone()).catch(error => {
             console.warn('SkyCall could not cache the app page:', error);
           });
         }
         return response;
       } catch {
-        const fallback = await cache.match(APP_INDEX);
+        const fallback = cache ? await cache.match(APP_INDEX).catch(() => null) : null;
         if (fallback) return fallback;
         throw new Error('SkyCall is offline and no cached app page is available.');
       }
     }
 
-    const cached = await cache.match(request);
+    const cached = cache ? await cache.match(request).catch(() => null) : null;
     if (cached) return cached;
 
     const response = await fetch(request);
-    if (response.ok && (
+    if (response.ok && cache && (
       url.pathname.startsWith(`${APP_BASE}assets/`) ||
       url.pathname.startsWith(`${APP_BASE}icons/`)
     )) {
