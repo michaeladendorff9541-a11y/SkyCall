@@ -10,6 +10,15 @@ on:
       - 'capacitor.config.json'
       - 'package.json'
       - 'package-lock.json'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/capacitor-android-signing-check.yml'
+      - 'capacitor/android/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
 
 permissions:
   contents: read
