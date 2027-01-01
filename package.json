@@ -7,7 +7,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test:retailers": "node --test tests/retailer-search.test.mjs"
+    "test:retailers": "node --test tests/retailer-search.test.mjs",
+    "test:interaction": "node --test tests/interaction.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
