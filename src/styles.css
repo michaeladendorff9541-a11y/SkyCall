@@ -1468,3 +1468,22 @@ body {
 .about-modification{padding-top:10px;border-top:1px solid #e9e1d7}
 .about-version{margin:16px 0 0;color:#a49a8d;font-size:10px}
 @media(max-width:560px){.about-modal{max-height:90dvh}.about-credit{padding:13px}}
+
+
+/* App installation and update centre */
+.app-manager-modal { max-width: 520px; }
+.app-manager-section { display: grid; gap: 13px; padding: 16px 0; border-top: 1px solid var(--line); }
+.app-manager-section h3 { margin: 0; color: var(--ink); font: 700 15px Manrope, sans-serif; }
+.app-manager-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.app-manager-row > div { display: grid; gap: 4px; min-width: 0; }
+.app-manager-row strong, .install-help strong { color: var(--ink); font-size: 13px; }
+.app-manager-row span, .install-help p { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 0; }
+.app-manager-status { flex: 0 0 auto; padding: 6px 9px; border: 1px solid var(--line); border-radius: 999px; color: #6d8067 !important; font-size: 10px !important; font-weight: 700; }
+.install-help { display: grid; gap: 6px; padding: 13px; background: #f4efe7; border-radius: 12px; }
+.install-help strong:not(:first-child) { margin-top: 8px; }
+.app-manager-footnote { margin: 8px 0 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
+.app-update-dot { display: inline-block; width: 7px; height: 7px; margin-left: 2px; border-radius: 50%; background: #b77952; }
+@media (max-width: 560px) {
+  .app-manager-row { align-items: flex-start; flex-direction: column; }
+  .app-manager-row .primary { width: 100%; }
+}
