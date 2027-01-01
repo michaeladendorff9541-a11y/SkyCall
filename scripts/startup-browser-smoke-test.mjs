@@ -1,0 +1,71 @@
+import { spawn } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium } from 'playwright';
+
+const origin = 'http://127.0.0.1:4173';
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
+  stdio: ['ignore', 'pipe', 'pipe'],
+  env: process.env,
+});
+let serverOutput = '';
+server.stdout.on('data', chunk => { serverOutput += chunk.toString(); });
+server.stderr.on('data', chunk => { serverOutput += chunk.toString(); });
+
+async function waitForServer() {
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(origin);
+      if (response.ok) return;
+    } catch {}
+    await delay(250);
+  }
+  throw new Error('Vite preview did not become ready. ' + serverOutput);
+}
+
+let browser;
+try {
+  await waitForServer();
+  browser = await chromium.launch({ headless: true });
+
+  // Normal cold start: the React entry must execute and leave the splash screen.
+  const normal = await browser.newPage({ serviceWorkers: 'block' });
+  const runtimeErrors = [];
+  normal.on('pageerror', error => runtimeErrors.push(error.message));
+  normal.on('console', message => {
+    if (message.type() === 'error') runtimeErrors.push(message.text());
+  });
+  const response = await normal.goto(origin, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  if (!response || response.status() !== 200) throw new Error('Cold start returned no successful HTML response.');
+  await normal.waitForFunction(() => document.documentElement.dataset.skycallBooted === 'true', { timeout: 15000 });
+  await normal.waitForTimeout(6500);
+  const normalState = await normal.evaluate(() => ({
+    booted: document.documentElement.dataset.skycallBooted === 'true',
+    text: document.getElementById('root')?.innerText || '',
+    watchdogFailure: Boolean(document.getElementById('skycall-retry')),
+    splashVisible: Boolean(document.querySelector('#root .splash-screen')),
+  }));
+  if (!normalState.booted || normalState.watchdogFailure || normalState.splashVisible || !normalState.text.trim()) {
+    throw new Error('Cold start did not reach a usable screen: ' + JSON.stringify(normalState));
+  }
+  if (runtimeErrors.length) throw new Error('Browser runtime errors during cold start: ' + runtimeErrors.join(' | '));
+  console.log('PASS cold browser startup: React booted and loading screen cleared.');
+  await normal.close();
+
+  // Failure injection: block every application JS bundle. The watchdog must
+  // attempt one clean recovery, then show its recovery UI instead of hanging.
+  const broken = await browser.newPage({ serviceWorkers: 'block' });
+  await broken.route('**/assets/*.js', route => route.abort());
+  await broken.goto(origin, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await broken.waitForURL(url => url.searchParams.has('skycall-recovery'), { timeout: 20000 });
+  await broken.getByRole('heading', { name: /SkyCall couldn't start/i }).waitFor({ timeout: 20000 });
+  const recoveryVisible = await broken.getByRole('button', { name: 'Try again' }).isVisible();
+  if (!recoveryVisible) throw new Error('Startup failure recovery screen did not provide a retry action.');
+  console.log('PASS startup failure injection: blocked JS bundles trigger one clean retry and a visible recovery screen.');
+  await broken.close();
+
+  console.log('STARTUP_DIAGNOSTICS_PASSED');
+} finally {
+  if (browser) await browser.close();
+  server.kill('SIGTERM');
+}
