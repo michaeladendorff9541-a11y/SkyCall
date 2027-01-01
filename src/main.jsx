@@ -5,8 +5,8 @@ import App from './App';
 import './styles.css';
 import './device-layout.css';
 
-// Distinguish the installed PWA from a normal browser tab without changing
-// authentication, routing, or shared app data.
+// Distinguish native apps and installed PWAs from ordinary browser tabs without
+// changing authentication, routing, or shared app data.
 function syncInstalledMode() {
   const standaloneQuery = window.matchMedia('(display-mode: standalone)');
   const isInstalled = Capacitor.isNativePlatform() || standaloneQuery.matches || window.navigator.standalone === true;
