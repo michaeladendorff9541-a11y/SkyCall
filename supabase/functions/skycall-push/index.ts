@@ -14,16 +14,6 @@ function json(data: unknown, status = 200) {
   });
 }
 
-function secretKeyFromEnv(name: string, mapName: string): string {
-  const direct = Deno.env.get(name);
-  if (direct) return direct;
-  try {
-    const keys = JSON.parse(Deno.env.get(mapName) || "{}");
-    return keys.default || Object.values(keys)[0] || "";
-  } catch {
-    return "";
-  }
-}
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -34,11 +24,11 @@ Deno.serve(async (req: Request) => {
   if (!token) return json({ error: "Sign in is required." }, 401);
 
   const url = Deno.env.get("SUPABASE_URL") || "";
-  const anonKey = secretKeyFromEnv("SUPABASE_ANON_KEY", "SUPABASE_PUBLISHABLE_KEYS");
-  const serviceKey = secretKeyFromEnv("SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEYS");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const publicKey = Deno.env.get("VAPID_PUBLIC_KEY") || "";
   const privateKey = Deno.env.get("VAPID_PRIVATE_KEY") || "";
-  const subject = Deno.env.get("VAPID_SUBJECT") || "";
+  const subject = Deno.env.get("VAPID_SUBJECT") || "https://michaeladendorff9541-a11y.github.io/SkyCall/";
 
   if (!url || !anonKey || !serviceKey) return json({ error: "Push service server configuration is incomplete." }, 503);
   if (!publicKey || !privateKey || !subject) {
