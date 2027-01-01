@@ -44,6 +44,15 @@ android {
         }
     }
 
+    lint {
+        // Keep Android lint checks enabled; avoid the AGP SARIF serializer crash
+        // on the merged native manifest. HTML/XML lint reports remain enabled.
+        sarifReport = false
+        textReport = true
+        htmlReport = true
+        xmlReport = true
+    }
+
     buildTypes {
         release {
             if (hasReleaseSigning) {
