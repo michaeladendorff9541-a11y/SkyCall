@@ -632,21 +632,29 @@ export default function App() {
     }
   }
   async function deleteProduct(id) {
+    if (productActionBusy) return;
     if (!confirm('Remove this item from the shared wishlist?')) return;
+    setProductActionBusy(true);
     try {
       const {error}=await supabase.from('products').delete().eq('id',id);
       if (error) setNotice(error.message); else setProducts(old=>old.filter(p=>p.id!==id));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Could not remove this item. Please try again.');
+    } finally {
+      setProductActionBusy(false);
     }
   }
   async function toggleBought(p) {
+    if (productActionBusy) return;
+    setProductActionBusy(true);
     const status=p.status==='purchased'?'wanted':'purchased';
     try {
       const {data,error}=await supabase.from('products').update({status}).eq('id',p.id).select().single();
       if(error) setNotice(error.message); else setProducts(old=>old.map(x=>x.id===p.id?data:x));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Could not update this item. Please try again.');
+    } finally {
+      setProductActionBusy(false);
     }
   }
   async function joinShared(e) {
@@ -810,7 +818,7 @@ export default function App() {
       </section>
       <section className="toolbar"><div className="searchbox"><Search size={17}/><input type="search" aria-label="Search wishlist" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find something lovely…"/>{query&&<button type="button" className="search-clear" onClick={()=>setQuery('')} aria-label="Clear wishlist search"><X size={15}/></button>}</div><button className="primary add-button" onClick={openNew}><Plus size={18}/> Add a product</button></section>
       <div className="filters">{[['all','Everything'],['wanted','Still wanted'],['purchased','Found & bought']].map(([v,label])=><button key={v} className={filter===v?'filter active':'filter'} onClick={()=>setFilter(v)}>{label}</button>)}</div>
-      {visible.length===0?<div className="empty"><div className="empty-icon"><ShoppingBag size={25}/></div><h2>{products.length?'Nothing found':'A little room for lovely things'}</h2><p>{products.length?'Try another search or filter.':'Add the first thing to your shared wishlist.'}</p><button className="primary" onClick={openNew}><Plus size={17}/> Add a product</button></div>:<div className="product-grid">{visible.map(p=><ProductCard key={p.id} product={p} onEdit={()=>openEdit(p)} onToggle={()=>toggleBought(p)} onDelete={()=>deleteProduct(p.id)}/>)}</div>}
+      {visible.length===0?<div className="empty"><div className="empty-icon"><ShoppingBag size={25}/></div><h2>{products.length?'Nothing found':'A little room for lovely things'}</h2><p>{products.length?'Try another search or filter.':'Add the first thing to your shared wishlist.'}</p><button className="primary" onClick={openNew}><Plus size={17}/> Add a product</button></div>:<div className="product-grid">{visible.map(p=><ProductCard key={p.id} product={p} onEdit={()=>openEdit(p)} onToggle={()=>toggleBought(p)} onDelete={()=>deleteProduct(p.id)} busy={productActionBusy}/>)}</div>}
       {cozyIntroOpen&&<section className="cozy-intro"><span className="cozy-intro-icon"><Heart size={22}/></span><div><p className="eyebrow">A LITTLE NOTE</p><h2>Keep the lovely things close.</h2><p className="muted">A good idea can start small. Save it here, add the details when you’re ready, and enjoy making a little wish list together.</p></div><Heart className="cozy-decoration" size={42}/><button className="icon-button cozy-dismiss" onClick={()=>setCozyIntroOpen(false)} aria-label="Dismiss welcome note"><X size={17}/></button></section>}
       <section className="join-panel"><div><p className="eyebrow">ALREADY HAVE AN INVITE?</p><h3>Join your shared wishlist</h3><p className="muted">Enter the code shared with you to see the same list.</p></div><form onSubmit={joinShared}><input value={invite} onChange={e=>setInvite(e.target.value)} placeholder="Invite code" required/><button className="secondary" disabled={inviteBusy}>{inviteBusy?'Joining…':'Join wishlist'}</button></form></section>
       <footer>SkyCall <span>·</span> A little place for all I want. <span>·</span> <small className="app-version">v{APP_VERSION}</small> <span>·</span> <small className="company-attribution">A project by Smitten (working business name)</small> <span>·</span> <button type="button" className="text-button about-footer-link" onClick={()=>setShowAbout(true)}>About</button></footer>
@@ -824,7 +832,7 @@ export default function App() {
   </div>;
 }
 
-function ProductCard({product:p,onEdit,onToggle,onDelete}) {
+function ProductCard({product:p,onEdit,onToggle,onDelete,busy=false}) {
   const sellerLinks=retailerLinks(p.country_code || Object.entries(countries).find(([,item])=>item.currency===p.currency_code)?.[0] || 'IN',p.name);
   const currencyCode=p.currency_code || 'INR';
   return <article className={'product-card '+(p.status==='purchased'?'is-bought':'')}>
@@ -838,7 +846,7 @@ function ProductCard({product:p,onEdit,onToggle,onDelete}) {
       <div className="product-meta">{p.store_location&&<span><MapPin size={13}/>{p.store_location}</span>}{p.product_url&&<a href={p.product_url} target="_blank" rel="noreferrer">View item <ExternalLink size={12}/></a>}</div>
       <div className="retailer-links"><span>Search trusted retailers</span>{sellerLinks.map(({name,href})=><a key={name} href={href} target="_blank" rel="noreferrer">{name}<ExternalLink size={11}/></a>)}</div>
       {p.sale_percentage!=null&&<p className="sale-target">Sale target: {p.sale_percentage}% off <span>· alerts not active</span></p>}
-      <div className="card-actions"><button className="soft-button" onClick={onToggle}>{p.status==='purchased'?'Still want it':'Mark as bought'}</button><button className="icon-button subtle" onClick={onDelete} title="Delete"><Trash2 size={16}/></button></div>
+      <div className="card-actions"><button className="soft-button" onClick={onToggle} disabled={busy}>{p.status==='purchased'?'Still want it':'Mark as bought'}</button><button className="icon-button subtle" onClick={onDelete} title="Delete" aria-label={"Remove "+p.name} disabled={busy}><Trash2 size={16}/></button></div>
     </div>
   </article>;
 }
