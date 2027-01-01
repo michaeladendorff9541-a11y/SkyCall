@@ -31,7 +31,7 @@ const checks = [
   ['Release build has a dedicated SkyCall label', /manifestPlaceholders = \[appLabel: 'SkyCall'\]/.test(gradle)],
   ['Release signing is supplied through environment only', /ANDROID_KEYSTORE_PASSWORD/.test(gradle) && /ANDROID_KEY_PASSWORD/.test(gradle)],
   ['No keystore or password committed in build configuration', !/storePassword\s+['"][^'"]+['"]|keyPassword\s+['"][^'"]+['"]/.test(gradle)],
-  ['PWA declares the shared 512px app icon', /icons\/icon-512\.png/.test(webManifest)],
+  ['PWA declares the shared 512px app icon', (() => { try { const icons = JSON.parse(webManifest).icons || []; return icons.some(icon => icon.src === 'icons/icon-512.svg' && String(icon.sizes || '').split(/\s+/).includes('512x512') && icon.type === 'image/svg+xml'); } catch { return false; } })()],
   ['Legacy Android launcher uses the white and navy PWA mark', /#FFFFFF/.test(launcher) && /#15122F/.test(launcher) && /strokeLineCap="round"/.test(launcher)],
   ['Adaptive Android launcher uses the same foreground mark', /@drawable\/ic_launcher_foreground/.test(adaptiveLauncher) && /#15122F/.test(launcherForeground)],
   ['Adaptive Android launcher background is white', /#FFFFFF/.test(launcherColors)],
