@@ -159,8 +159,8 @@ jobs:
           make_latest: false
           overwrite_files: true
           files: |
-            capacitor/android/app/build/outputs/apk/release/app-release.apk
-            capacitor/android/app/build/outputs/apk/release/app-release.apk.sha256
+            capacitor/android/app/build/outputs/apk/release/SkyCall-Android-Test.apk
+            capacitor/android/app/build/outputs/apk/release/SkyCall-Android-Test.apk.sha256
 
       - name: Remove temporary signing key
         if: always()
