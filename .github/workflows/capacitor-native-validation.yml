@@ -197,6 +197,9 @@ jobs:
           "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$RELEASE_APK" > "$RUNNER_TEMP/skycall-native-release.txt"
           grep -Fq "package: name='app.skycall.mobile'" "$RUNNER_TEMP/skycall-native-debug.txt"
           grep -Fq "package: name='app.skycall.mobile'" "$RUNNER_TEMP/skycall-native-release.txt"
+          VERSION_CODE="$(sed -n "s/.*versionCode='\\([0-9]*\\)'.*/\\1/p" "$RUNNER_TEMP/skycall-native-release.txt")"
+          test -n "$VERSION_CODE"
+          test "$VERSION_CODE" -gt 100019
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$DEBUG_APK"
           sha256sum "$DEBUG_APK" > "$DEBUG_APK.sha256"
 
