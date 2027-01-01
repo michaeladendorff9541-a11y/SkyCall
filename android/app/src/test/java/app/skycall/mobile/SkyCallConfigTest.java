@@ -9,12 +9,12 @@ import org.junit.Test;
 
 public final class SkyCallConfigTest {
     @Test
-    public void launchUrlUsesExpectedHttpsProjectSite() {
+    public void launchUrlUsesExpectedHttpsWorkerRoot() {
         URI uri = URI.create(SkyCallConfig.START_URL);
 
         assertEquals("https", uri.getScheme());
-        assertEquals("michaeladendorff9541-a11y.github.io", uri.getHost());
-        assertEquals("/SkyCall/", uri.getPath());
+        assertEquals("skycall.michael-adendorff9541.workers.dev", uri.getHost());
+        assertEquals("/", uri.getPath());
         assertEquals(-1, uri.getPort());
         assertNull(uri.getUserInfo());
         assertNull(uri.getQuery());
