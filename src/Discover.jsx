@@ -69,7 +69,6 @@ export default function Discover({ session, countryCode = 'ZA', onClose }) {
         .order('updated_at', { ascending: false });
       if (error) throw error;
       setItems(data || []);
-      setNotice('');
     } catch (error) {
       setNotice(error.message || 'Could not load your Discover items.');
     } finally {
