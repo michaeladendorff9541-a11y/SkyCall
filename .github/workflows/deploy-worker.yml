@@ -105,6 +105,10 @@ jobs:
         env:
           SKYCALL_ANDROID_ORIGIN: https://skycall.michael-adendorff9541.workers.dev
 
+      - name: Restore Playwright after Wrangler deployment
+        if: steps.cloudflare.outputs.configured == 'true'
+        run: npm install --no-save --package-lock=false playwright
+
       - name: Test live Android-origin cold startup and failure recovery
         if: steps.cloudflare.outputs.configured == 'true'
         run: node scripts/startup-browser-smoke-test.mjs
