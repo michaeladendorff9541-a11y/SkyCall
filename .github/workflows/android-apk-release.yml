@@ -188,9 +188,9 @@ jobs:
           APK="capacitor/android/app/build/outputs/apk/release/app-release.apk"
           cp "$APK" "$RUNNER_TEMP/SkyCall-Android-Test.apk"
           cp "$APK.sha256" "$RUNNER_TEMP/SkyCall-Android-Test.apk.sha256"
-          gh release upload skycall-android-test \\
-            "$RUNNER_TEMP/SkyCall-Android-Test.apk" \\
-            "$RUNNER_TEMP/SkyCall-Android-Test.apk.sha256" \\
+          gh release upload skycall-android-test \
+            "$RUNNER_TEMP/SkyCall-Android-Test.apk" \
+            "$RUNNER_TEMP/SkyCall-Android-Test.apk.sha256" \
             --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Upload certificate-verified Capacitor release APK
