@@ -629,7 +629,7 @@ export default function App() {
       <section className="join-panel"><div><p className="eyebrow">ALREADY HAVE AN INVITE?</p><h3>Join your shared wishlist</h3><p className="muted">Enter the code shared with you to see the same list.</p></div><form onSubmit={joinShared}><input value={invite} onChange={e=>setInvite(e.target.value)} placeholder="Invite code" required/><button className="secondary" disabled={inviteBusy}>{inviteBusy?'Joining…':'Join wishlist'}</button></form></section>
       <footer>SkyCall <span>·</span> A little place for all I want. <span>·</span> <small className="app-version">v{APP_VERSION}</small> <span>·</span> <small className="company-attribution">A project by Smitten (working business name)</small> <span>·</span> <button type="button" className="text-button about-footer-link" onClick={()=>setShowAbout(true)}>About</button></footer>
     </main>
-    {showAbout&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowAbout(false)}}><section className="modal about-modal" role="dialog" aria-modal="true" aria-labelledby="about-title"><div className="modal-head"><div><p className="eyebrow">A LITTLE ABOUT THIS SPACE</p><h2 id="about-title">About SkyCall</h2></div><button className="icon-button" onClick={()=>setShowAbout(false)} aria-label="Close about SkyCall"><X size={18}/></button></div><p className="about-intro">SkyCall is a small shared space for wishlists, thoughtful finds, and little things worth sharing.</p><div className="about-credit"><p className="eyebrow">AUDIO CREDIT</p><h3>Royal Natal National Park dawn chorus</h3><p>Recording by <strong>David Watts</strong>, provided by the British Library from its digital collections.</p><p className="about-credit-links"><a href="https://commons.wikimedia.org/wiki/File:Royal_Natal_National_Park_dawn_chorus_(W1CDR0001146_BD3).ogg" target="_blank" rel="noreferrer">Original recording and source details <ExternalLink size={12}/></a><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">Creative Commons Attribution 4.0 International (CC BY 4.0) <ExternalLink size={12}/></a></p><p className="about-modification">The recording has been edited for SkyCall with a gentle fade-in and fade-out.</p></div><p className="about-version">SkyCall v{APP_VERSION} · A project by Smitten (working business name)</p></section></div>}
+    {showAbout&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowAbout(false)}}><section className="modal about-modal" role="dialog" aria-modal="true" aria-labelledby="about-title"><div className="modal-head"><div><p className="eyebrow">A LITTLE ABOUT THIS SPACE</p><h2 id="about-title">About SkyCall</h2></div><button className="icon-button" onClick={()=>setShowAbout(false)} aria-label="Close about SkyCall"><X size={18}/></button></div><p className="about-intro">SkyCall is a small shared space for wishlists, thoughtful finds, and little things worth sharing.</p><div className="about-credit"><p className="eyebrow">INTRO SOUND</p><h3>Morning birdsong</h3><p>A short birdsong clip plays during the opening screen.</p></div><p className="about-version">SkyCall v{APP_VERSION} · A project by Smitten (working business name)</p></section></div>}
     {profileOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setProfileOpen(false)}}><section className="modal profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-title"><div className="modal-head"><div><p className="eyebrow">YOUR SKYCall IDENTITY</p><h2 id="profile-title">Your profile</h2></div><button className="icon-button" onClick={()=>setProfileOpen(false)} aria-label="Close profile"><X size={18}/></button></div><form onSubmit={saveProfile} className="profile-form"><div className="profile-photo-row"><div className="profile-photo-large">{profilePreview?<img src={profilePreview} alt="Selected profile preview"/>:profile.avatar_url&&!profilePhoto?<img src={profile.avatar_url} alt="Your current profile picture"/>:<Users size={34}/>}</div><div><label className="secondary profile-photo-button"><Camera size={15}/> Choose profile picture<input ref={profilePhotoRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseProfilePhoto}/></label><small>JPG, PNG or WebP · maximum 3 MB</small>{profilePhoto&&<button type="button" className="text-button" onClick={()=>{setProfilePhoto(null);if(profilePhotoRef.current)profilePhotoRef.current.value='';}}>Cancel new photo</button>}</div></div><label>Display name<input value={profileName} onChange={e=>setProfileName(e.target.value)} maxLength={40} placeholder="What should people call you?"/></label><label>Status message<textarea value={profileStatus} onChange={e=>setProfileStatus(e.target.value)} maxLength={100} rows={3} placeholder="A little note about what you're up to…"/></label><p className="profile-hint">Your name, status and profile picture are visible only to your accepted SkyCall connections and people who share your wishlist. Profile photos are stored in private storage.</p><div className="form-footer"><button type="button" className="secondary" onClick={()=>setProfileOpen(false)}>Cancel</button><button className="primary" disabled={profileBusy}>{profileBusy?'Saving…':'Save profile'}</button></div></form></section></div>}
     {showChat&&<Chat session={session} onClose={()=>setShowChat(false)}/>}
     {guideOpen&&<GuideModal step={guideStep} setStep={setGuideStep} onClose={closeGuide} onComplete={completeGuide}/>}
@@ -662,23 +662,36 @@ function LoadingScreen() {
     const audio = audioRef.current;
     if (!audio) return undefined;
     let disposed = false;
-    audio.volume = 0.14;
+    let finished = false;
+    const stopBirdsong = () => {
+      if (finished) return;
+      finished = true;
+      audio.pause();
+      audio.currentTime = 0;
+      document.removeEventListener('pointerdown', startBirdsong);
+    };
     const startBirdsong = () => {
-      if (disposed) return;
+      if (disposed || finished) return;
       const playback = audio.play();
       if (playback && typeof playback.catch === 'function') playback.catch(() => {});
     };
+    audio.volume = 0.14;
+    audio.loop = false;
+    audio.addEventListener('ended', stopBirdsong, { once: true });
+    const stopTimer = window.setTimeout(stopBirdsong, 3800);
     startBirdsong();
     document.addEventListener('pointerdown', startBirdsong, { once: true });
     return () => {
       disposed = true;
+      window.clearTimeout(stopTimer);
       document.removeEventListener('pointerdown', startBirdsong);
+      audio.removeEventListener('ended', stopBirdsong);
       audio.pause();
       audio.currentTime = 0;
     };
   }, []);
   return <main className="splash-screen" role="status" aria-label="SkyCall is loading">
-    <audio ref={audioRef} src="https://upload.wikimedia.org/wikipedia/commons/2/2f/Birds_chirping_in_a_garden.ogg" preload="auto" loop aria-hidden="true" />
+    <audio ref={audioRef} src={`${import.meta.env.BASE_URL}audio/skycall-intro-birds.ogg`} preload="auto" aria-hidden="true" />
     <div className="splash-brand">
       <span>SkyCall</span>
       <svg viewBox="0 0 220 68" aria-hidden="true">
