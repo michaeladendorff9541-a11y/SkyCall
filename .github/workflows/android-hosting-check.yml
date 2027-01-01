@@ -24,7 +24,11 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Check Cloudflare root origin
+      # On pull requests the production origin still serves the previously deployed
+      # release. The post-merge deployment workflow performs the strict live check
+      # after publishing this commit, so don't block a PR on a pre-deployment version.
+      - name: Check Cloudflare root origin after deployment
+        if: github.event_name == 'workflow_dispatch'
         run: node scripts/android-hosting-check.mjs
         env:
           SKYCALL_ANDROID_ORIGIN: https://skycall.michael-adendorff9541.workers.dev
