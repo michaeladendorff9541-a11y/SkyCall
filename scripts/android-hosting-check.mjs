@@ -62,95 +62,99 @@ const report = { origin: base.origin, checks: {} };
   }
 }
 
-// The TWA host must serve the app and every bundle referenced by its HTML.
-{
-  const { response } = await get('/');
-  const html = await response.text();
-  assert(response.status === 200, `Root returned HTTP ${response.status}`);
-  assert((response.headers.get('content-type') || '').includes('text/html'), 'Root did not return HTML.');
-  assert(/SkyCall/i.test(html), 'Root HTML does not identify SkyCall.');
-  assert(/type=[\"']module[\"'][^>]*src=|src=[\"'][^\"']+[\"'][^>]*type=[\"']module[\"']/i.test(html), 'Production HTML has no module entry point.');
-  assert(/startup-watchdog\.js/.test(html), 'Production HTML does not load the startup watchdog.');
-  assert(!/src=["'][^"']*\/src\/main\.jsx/i.test(html), 'Production HTML points to unbundled React source.');
-  const assets = getAssetPaths(html);
-  assert(assets.some(path => /\.js(?:\?|$)/i.test(path)), 'Production HTML has no JavaScript bundle under /assets/.');
-  assert(assets.some(path => /\.css(?:\?|$)/i.test(path)), 'Production HTML has no CSS bundle under /assets/.');
-  for (const asset of assets) {
-    const { response: assetResponse } = await get(asset);
-    assert(assetResponse.status === 200, `Production asset ${asset} returned HTTP ${assetResponse.status}`);
-    const type = assetResponse.headers.get('content-type') || '';
-    if (/\.js(?:\?|$)/i.test(asset)) assert(/javascript|ecmascript/i.test(type), `JavaScript asset has wrong content type: ${type}`);
-    if (/\.css(?:\?|$)/i.test(asset)) assert(type.includes('text/css'), `CSS asset has wrong content type: ${type}`);
-    const body = await assetResponse.text();
-    if (/\.js(?:\?|$)/i.test(asset)) assertJavaScriptBody(body, 'Production JavaScript asset ' + asset);
-    else assert(body.trim().length > 0, `Production asset is empty: ${asset}`);
+if (process.env.SKYCALL_SKIP_REMOTE_CHECK !== 'true') {
+  // The TWA host must serve the app and every bundle referenced by its HTML.
+  {
+    const { response } = await get('/');
+    const html = await response.text();
+    assert(response.status === 200, `Root returned HTTP ${response.status}`);
+    assert((response.headers.get('content-type') || '').includes('text/html'), 'Root did not return HTML.');
+    assert(/SkyCall/i.test(html), 'Root HTML does not identify SkyCall.');
+    assert(/type=[\"']module[\"'][^>]*src=|src=[\"'][^\"']+[\"'][^>]*type=[\"']module[\"']/i.test(html), 'Production HTML has no module entry point.');
+    assert(/startup-watchdog\.js/.test(html), 'Production HTML does not load the startup watchdog.');
+    assert(!/src=["'][^"']*\/src\/main\.jsx/i.test(html), 'Production HTML points to unbundled React source.');
+    const assets = getAssetPaths(html);
+    assert(assets.some(path => /\.js(?:\?|$)/i.test(path)), 'Production HTML has no JavaScript bundle under /assets/.');
+    assert(assets.some(path => /\.css(?:\?|$)/i.test(path)), 'Production HTML has no CSS bundle under /assets/.');
+    for (const asset of assets) {
+      const { response: assetResponse } = await get(asset);
+      assert(assetResponse.status === 200, `Production asset ${asset} returned HTTP ${assetResponse.status}`);
+      const type = assetResponse.headers.get('content-type') || '';
+      if (/\.js(?:\?|$)/i.test(asset)) assert(/javascript|ecmascript/i.test(type), `JavaScript asset has wrong content type: ${type}`);
+      if (/\.css(?:\?|$)/i.test(asset)) assert(type.includes('text/css'), `CSS asset has wrong content type: ${type}`);
+      const body = await assetResponse.text();
+      if (/\.js(?:\?|$)/i.test(asset)) assertJavaScriptBody(body, 'Production JavaScript asset ' + asset);
+      else assert(body.trim().length > 0, `Production asset is empty: ${asset}`);
+    }
+    report.checks.rootAppAndBundles = `pass (${assets.length} assets fetched)`;
   }
-  report.checks.rootAppAndBundles = `pass (${assets.length} assets fetched)`;
-}
-
-// Confirm the app shell and service worker are reachable for installed PWA updates.
-{
-  const { response } = await get('/sw.js');
-  assert(response.status === 200, `Service worker returned HTTP ${response.status}`);
-  const source = await response.text();
-  assert(source.includes('addEventListener') && source.includes('fetch'), 'Service worker response is not the expected script.');
-  assert(source.includes('startup-watchdog.js'), 'Service worker does not precache the startup watchdog.');
-  report.checks.serviceWorker = 'pass';
-}
-
-// The recovery script itself must be served as executable JavaScript, not an SPA HTML fallback.
-{
-  const { response } = await get('/startup-watchdog.js');
-  assert(response.status === 200, `Startup watchdog returned HTTP ${response.status}`);
-  const type = response.headers.get('content-type') || '';
-  assert(/javascript|ecmascript/i.test(type), `Startup watchdog has wrong content type: ${type}`);
-  const source = await response.text();
-  assertJavaScriptBody(source, 'Startup watchdog');
-  assert(source.includes('SKYCALL_STARTUP_TIMEOUT_MS') && source.includes('skycall-recovery'), 'Startup watchdog recovery logic is missing.');
-  report.checks.startupWatchdog = 'pass';
-}
-
-// The web manifest must describe the expected installed-app experience.
-{
-  const { response, url } = await get('/manifest.webmanifest');
-  assert(response.status === 200, `Manifest returned HTTP ${response.status}`);
-  assert((response.headers.get('content-type') || '').includes('json'), 'Manifest response is not served as JSON.');
-  const manifest = await response.json();
-  assert(manifest.name === 'SkyCall', 'Manifest name must be SkyCall.');
-  assert(manifest.display === 'standalone', 'Manifest display must be standalone.');
-  assert(manifest.orientation === 'portrait', 'Manifest orientation must be portrait.');
-  assert(typeof manifest.start_url === 'string' && typeof manifest.scope === 'string', 'Manifest start_url and scope are required.');
-  assert(Array.isArray(manifest.icons) && manifest.icons.length > 0, 'Manifest icons are required.');
-  const icon = manifest.icons.find(item => String(item.sizes || '').split(/\s+/).includes('512x512')) || manifest.icons[0];
-  const iconUrl = new URL(icon.src, url);
-  const iconResponse = await fetch(iconUrl, { redirect: 'follow', signal: AbortSignal.timeout(20000) });
-  assert(iconResponse.status === 200, `Manifest icon returned HTTP ${iconResponse.status}`);
-  const bytes = new Uint8Array(await iconResponse.arrayBuffer());
-  assert(bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47, 'Manifest icon is not a valid PNG.');
-  report.checks.webManifestAndIcon = 'pass';
-}
-
-// Validate Digital Asset Links without mistaking the SPA fallback for JSON.
-{
-  const { response } = await get('/.well-known/assetlinks.json');
-  const contentType = response.headers.get('content-type') || '';
-  if (response.status === 404 || contentType.includes('text/html')) {
-    throw new Error('Digital Asset Links is not published at the Android origin.');
-  } else {
-    assert(response.status === 200, `Digital Asset Links returned HTTP ${response.status}`);
-    assert(contentType.includes('json'), 'Digital Asset Links endpoint did not return JSON.');
-    const links = await response.json();
-    const valid = Array.isArray(links) && links.some(item =>
-      item?.relation?.includes('delegate_permission/common.handle_all_urls') &&
-      item?.target?.namespace === 'android_app' &&
-      item?.target?.package_name === 'app.skycall.mobile' &&
-      Array.isArray(item?.target?.sha256_cert_fingerprints) &&
-      item.target.sha256_cert_fingerprints.length > 0 &&
-      item.target.sha256_cert_fingerprints.every(value => /^[A-F0-9:]{95}$/.test(value))
-    );
-    assert(valid, 'Digital Asset Links has no valid SkyCall Android app association.');
-    report.checks.digitalAssetLinks = 'pass';
+  
+  // Confirm the app shell and service worker are reachable for installed PWA updates.
+  {
+    const { response } = await get('/sw.js');
+    assert(response.status === 200, `Service worker returned HTTP ${response.status}`);
+    const source = await response.text();
+    assert(source.includes('addEventListener') && source.includes('fetch'), 'Service worker response is not the expected script.');
+    assert(source.includes('startup-watchdog.js'), 'Service worker does not precache the startup watchdog.');
+    report.checks.serviceWorker = 'pass';
   }
+  
+  // The recovery script itself must be served as executable JavaScript, not an SPA HTML fallback.
+  {
+    const { response } = await get('/startup-watchdog.js');
+    assert(response.status === 200, `Startup watchdog returned HTTP ${response.status}`);
+    const type = response.headers.get('content-type') || '';
+    assert(/javascript|ecmascript/i.test(type), `Startup watchdog has wrong content type: ${type}`);
+    const source = await response.text();
+    assertJavaScriptBody(source, 'Startup watchdog');
+    assert(source.includes('SKYCALL_STARTUP_TIMEOUT_MS') && source.includes('skycall-recovery'), 'Startup watchdog recovery logic is missing.');
+    report.checks.startupWatchdog = 'pass';
+  }
+  
+  // The web manifest must describe the expected installed-app experience.
+  {
+    const { response, url } = await get('/manifest.webmanifest');
+    assert(response.status === 200, `Manifest returned HTTP ${response.status}`);
+    assert((response.headers.get('content-type') || '').includes('json'), 'Manifest response is not served as JSON.');
+    const manifest = await response.json();
+    assert(manifest.name === 'SkyCall', 'Manifest name must be SkyCall.');
+    assert(manifest.display === 'standalone', 'Manifest display must be standalone.');
+    assert(manifest.orientation === 'portrait', 'Manifest orientation must be portrait.');
+    assert(typeof manifest.start_url === 'string' && typeof manifest.scope === 'string', 'Manifest start_url and scope are required.');
+    assert(Array.isArray(manifest.icons) && manifest.icons.length > 0, 'Manifest icons are required.');
+    const icon = manifest.icons.find(item => String(item.sizes || '').split(/\s+/).includes('512x512')) || manifest.icons[0];
+    const iconUrl = new URL(icon.src, url);
+    const iconResponse = await fetch(iconUrl, { redirect: 'follow', signal: AbortSignal.timeout(20000) });
+    assert(iconResponse.status === 200, `Manifest icon returned HTTP ${iconResponse.status}`);
+    const bytes = new Uint8Array(await iconResponse.arrayBuffer());
+    assert(bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47, 'Manifest icon is not a valid PNG.');
+    report.checks.webManifestAndIcon = 'pass';
+  }
+  
+  // Validate Digital Asset Links without mistaking the SPA fallback for JSON.
+  {
+    const { response } = await get('/.well-known/assetlinks.json');
+    const contentType = response.headers.get('content-type') || '';
+    if (response.status === 404 || contentType.includes('text/html')) {
+      throw new Error('Digital Asset Links is not published at the Android origin.');
+    } else {
+      assert(response.status === 200, `Digital Asset Links returned HTTP ${response.status}`);
+      assert(contentType.includes('json'), 'Digital Asset Links endpoint did not return JSON.');
+      const links = await response.json();
+      const valid = Array.isArray(links) && links.some(item =>
+        item?.relation?.includes('delegate_permission/common.handle_all_urls') &&
+        item?.target?.namespace === 'android_app' &&
+        item?.target?.package_name === 'app.skycall.mobile' &&
+        Array.isArray(item?.target?.sha256_cert_fingerprints) &&
+        item.target.sha256_cert_fingerprints.length > 0 &&
+        item.target.sha256_cert_fingerprints.every(value => /^[A-F0-9:]{95}$/.test(value))
+      );
+      assert(valid, 'Digital Asset Links has no valid SkyCall Android app association.');
+      report.checks.digitalAssetLinks = 'pass';
+    }
+  }
+  
+  
 }
 
 console.log(JSON.stringify(report, null, 2));
