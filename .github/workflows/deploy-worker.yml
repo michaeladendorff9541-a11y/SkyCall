@@ -13,6 +13,7 @@ on:
       - 'vite.config.js'
       - 'wrangler.jsonc'
       - 'scripts/android-hosting-check.mjs'
+      - 'scripts/startup-browser-smoke-test.mjs'
       - '.github/workflows/deploy-worker.yml'
   workflow_dispatch:
 
@@ -64,6 +65,17 @@ jobs:
           grep -q 'SkyCall' dist/index.html
           grep -Eq '(src|href)="/assets/[^"]+\.(js|css)' dist/index.html
           test -s dist/.well-known/assetlinks.json
+
+      - name: Install Chromium browser-test dependency
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+
+      - name: Test cold startup and injected startup failure in Chromium
+        run: node scripts/startup-browser-smoke-test.mjs
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
 
       - name: Check whether automatic Cloudflare deployment is configured
         id: cloudflare
