@@ -13,7 +13,11 @@
     "audit:capacitor:strict": "node scripts/capacitor-readiness-audit.mjs --strict",
     "build:native": "vite build --base=/",
     "cap:sync": "npm run build:native && cap sync",
-    "cap:doctor": "cap doctor"
+    "cap:doctor": "cap doctor",
+    "cap:add:android": "npm run build:native && cap add android",
+    "cap:add:ios": "npm run build:native && cap add ios",
+    "cap:sync:android": "npm run build:native && cap sync android",
+    "cap:sync:ios": "npm run build:native && cap sync ios"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
