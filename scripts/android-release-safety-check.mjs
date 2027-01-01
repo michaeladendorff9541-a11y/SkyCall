@@ -4,6 +4,11 @@ const manifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'ut
 const gradle = fs.readFileSync('android/app/build.gradle', 'utf8');
 const config = fs.readFileSync('android/app/src/main/java/app/skycall/mobile/SkyCallConfig.java', 'utf8');
 const chat = fs.readFileSync('src/Chat.jsx', 'utf8');
+const webManifest = fs.readFileSync('public/manifest.webmanifest', 'utf8');
+const launcher = fs.readFileSync('android/app/src/main/res/mipmap/ic_launcher.xml', 'utf8');
+const adaptiveLauncher = fs.readFileSync('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml', 'utf8');
+const launcherForeground = fs.readFileSync('android/app/src/main/res/drawable/ic_launcher_foreground.xml', 'utf8');
+const launcherColors = fs.readFileSync('android/app/src/main/res/values/colors.xml', 'utf8');
 
 const checks = [
   ['HTTPS-only launch URL', /https:\/\//.test(config) && !/http:\/\//.test(config)],
@@ -18,6 +23,10 @@ const checks = [
   ['Release build has a dedicated SkyCall label', /manifestPlaceholders = \[appLabel: 'SkyCall'\]/.test(gradle)],
   ['Release signing is supplied through environment only', /ANDROID_KEYSTORE_PASSWORD/.test(gradle) && /ANDROID_KEY_PASSWORD/.test(gradle)],
   ['No keystore or password committed in build configuration', !/storePassword\s+['"][^'"]+['"]|keyPassword\s+['"][^'"]+['"]/.test(gradle)],
+  ['PWA declares the shared 512px app icon', /icons\/icon-512\.png/.test(webManifest)],
+  ['Legacy Android launcher uses the white and navy PWA mark', /#FFFFFF/.test(launcher) && /#15122F/.test(launcher) && /strokeLineCap="round"/.test(launcher)],
+  ['Adaptive Android launcher uses the same foreground mark', /@drawable\/ic_launcher_foreground/.test(adaptiveLauncher) && /#15122F/.test(launcherForeground)],
+  ['Adaptive Android launcher background is white', /#FFFFFF/.test(launcherColors)],
   ['Chat privacy notice has dismissible state', /encryptionNoticeDismissed,setEncryptionNoticeDismissed\]\s*=\s*useState\(false\)/.test(chat)],
   ['Chat privacy notice is conditionally displayed', /!encryptionNoticeDismissed\s*&&\s*<div className="chat-security-warning"/.test(chat)],
   ['Chat privacy notice has an accessible close button', /onClick=\{\(\)\s*=>\s*setEncryptionNoticeDismissed\(true\)\}\s+aria-label="Close privacy and encryption notice"/.test(chat)],
