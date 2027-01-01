@@ -25,7 +25,7 @@ const wait = milliseconds => new Promise(resolve => setTimeout(resolve, millisec
 async function getProductionAsset(path) {
   const isJavaScript = /\\.js(?:\\?|$)/i.test(path);
   const isCss = /\\.css(?:\\?|$)/i.test(path);
-  const attempts = 7;
+  const attempts = 4;
   let lastResult;
 
   for (let attempt = 0; attempt < attempts; attempt += 1) {
@@ -48,7 +48,7 @@ async function getProductionAsset(path) {
       // Workers static assets can take a short moment to become visible at
       // every edge immediately after a deployment. Retry transient SPA
       // fallbacks, but still fail clearly if the asset never becomes ready.
-      await wait(Math.min(250 * (2 ** attempt), 3000));
+      await wait(Math.min(300 * (2 ** attempt), 1500));
     }
   }
 
@@ -133,31 +133,59 @@ const report = { origin: base.origin, checks: {} };
 
 if (process.env.SKYCALL_SKIP_REMOTE_CHECK !== 'true') {
   // The TWA host must serve the app and every bundle referenced by its HTML.
+  // Cloudflare Workers Assets may briefly expose the previous HTML shell while a
+  // new deployment propagates. Retry the complete shell+bundle set so we never
+  // validate a stale HTML file against a newer asset deployment.
   {
-    const { response } = await get('/');
-    const html = await response.text();
-    assert(response.status === 200, `Root returned HTTP ${response.status}`);
-    assert((response.headers.get('content-type') || '').includes('text/html'), 'Root did not return HTML.');
-    assert(/SkyCall/i.test(html), 'Root HTML does not identify SkyCall.');
-    assert(/type=[\"']module[\"'][^>]*src=|src=[\"'][^\"']+[\"'][^>]*type=[\"']module[\"']/i.test(html), 'Production HTML has no module entry point.');
-    assert(/startup-watchdog\.js/.test(html), 'Production HTML does not load the startup watchdog.');
-    assert(!/src=["'][^"']*\/src\/main\.jsx/i.test(html), 'Production HTML points to unbundled React source.');
-    const assets = getAssetPaths(html);
-    assert(assets.some(path => /\.js(?:\?|$)/i.test(path)), 'Production HTML has no JavaScript bundle under /assets/.');
-    assert(assets.some(path => /\.css(?:\?|$)/i.test(path)), 'Production HTML has no CSS bundle under /assets/.');
-    for (const asset of assets) {
-      const { response: assetResponse, url: assetUrl } = await getProductionAsset(asset);
-      assert(assetResponse.status === 200, `Production asset ${assetUrl.href} returned HTTP ${assetResponse.status}`);
-      const type = assetResponse.headers.get('content-type') || '';
-      if (/\.js(?:\?|$)/i.test(asset)) assert(/javascript|ecmascript/i.test(type), `JavaScript asset ${assetUrl.href} has wrong content type: ${type}`);
-      if (/\.css(?:\?|$)/i.test(asset)) assert(type.includes('text/css'), `CSS asset ${assetUrl.href} has wrong content type: ${type}`);
-      const body = await assetResponse.text();
-      if (/\.js(?:\?|$)/i.test(asset)) assertJavaScriptBody(body, 'Production JavaScript asset ' + asset);
-      else assert(body.trim().length > 0, `Production asset is empty: ${asset}`);
+    const attempts = 8;
+    let lastError;
+    let passed = false;
+
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      try {
+        const { response } = await get('/');
+        const html = await response.text();
+        assert(response.status === 200, `Root returned HTTP ${response.status}`);
+        assert((response.headers.get('content-type') || '').includes('text/html'), 'Root did not return HTML.');
+        assert(/SkyCall/i.test(html), 'Root HTML does not identify SkyCall.');
+        assert(/type=[\\"']module[\\"'][^>]*src=|src=[\\"'][^\\"']+[\\"'][^>]*type=[\\"']module[\\"']/i.test(html), 'Production HTML has no module entry point.');
+        assert(/startup-watchdog\\.js/.test(html), 'Production HTML does not load the startup watchdog.');
+        assert(!/src=["'][^"']*\\/src\\/main\\.jsx/i.test(html), 'Production HTML points to unbundled React source.');
+
+        const assets = getAssetPaths(html);
+        assert(assets.some(path => /\\.js(?:\\?|$)/i.test(path)), 'Production HTML has no JavaScript bundle under /assets/.');
+        assert(assets.some(path => /\\.css(?:\\?|$)/i.test(path)), 'Production HTML has no CSS bundle under /assets/.');
+
+        for (const asset of assets) {
+          const { response: assetResponse, url: assetUrl } = await getProductionAsset(asset);
+          assert(assetResponse.status === 200, `Production asset ${assetUrl.href} returned HTTP ${assetResponse.status}`);
+          const type = assetResponse.headers.get('content-type') || '';
+          if (/\\.js(?:\\?|$)/i.test(asset)) assert(/javascript|ecmascript/i.test(type), `JavaScript asset ${assetUrl.href} has wrong content type: ${type}`);
+          if (/\\.css(?:\\?|$)/i.test(asset)) assert(type.includes('text/css'), `CSS asset ${assetUrl.href} has wrong content type: ${type}`);
+          const body = await assetResponse.text();
+          if (/\\.js(?:\\?|$)/i.test(asset)) assertJavaScriptBody(body, 'Production JavaScript asset ' + asset);
+          else assert(body.trim().length > 0, `Production asset is empty: ${asset}`);
+        }
+
+        report.checks.rootAppAndBundles = `pass (${assets.length} assets fetched)`;
+        passed = true;
+        break;
+      } catch (error) {
+        lastError = error;
+        if (attempt < attempts - 1) {
+          await wait(Math.min(1000 * (attempt + 1), 5000));
+        }
+      }
     }
-    report.checks.rootAppAndBundles = `pass (${assets.length} assets fetched)`;
+
+    if (!passed) {
+      throw new Error(
+        'Android origin did not converge to a consistent HTML-and-assets deployment after ' +
+        attempts + ' checks: ' + (lastError?.message || 'unknown verification failure')
+      );
+    }
   }
-  
+
   // Confirm the app shell and service worker are reachable for installed PWA updates.
   {
     const { response } = await get('/sw.js');
