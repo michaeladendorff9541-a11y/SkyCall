@@ -99,10 +99,10 @@ Owns movie records, release information, availability observations, watchlists, 
 
 ## Mobile and installation strategy
 
-- Preserve the existing Android TWA/release identity and signing key while it remains in use.
+- Preserve the current Android package ID and established signing identity. The repository contains both a legacy TWA wrapper and a newer Capacitor Android project; the currently configured test-APK release pipeline builds the Capacitor project.
 - Keep iPhone Safari and iOS standalone PWA as first-class test targets.
 - Each app receives a distinct manifest and icon set, with correct scope and start URL.
-- Capacitor is a possible route to native Android/iOS packaging, but adding native projects is a later group after route, plugin and build compatibility audits.
+- Capacitor Android and iOS project scaffolds already exist. Their app-specific integration, native plugin coverage and device behaviour must be audited before the three-app split; do not treat project presence or Android CI success as proof of iOS readiness.
 - Do not assume Capacitor native detection works inside the existing TWA.
 - Test each app independently in browser and installed mode, including update, deep-link, authentication and logout behaviour.
 
@@ -173,8 +173,8 @@ Group 0 is complete only when the inventory and route/session proof are recorded
 
 - The connected production project currently exposes 18 tables in the `public` schema. All 18 have RLS enabled.
 - The tables include the existing wishlist, chat, profile, push, friendship and collectible data. There is no Movie Night schema yet.
-- The current policy catalogue has no direct table policies on `public.SkyCall` and `public.wishlist_invites`. Their intended access model must be confirmed (particularly whether `wishlist_invites` is deliberately RPC-only) before any policy or grant changes.
-- The live schema includes five SECURITY DEFINER functions that are callable by authenticated clients and need a focused source/permission review. Their existence is not automatically a vulnerability; the intended caller, owner checks, search_path and grants must be verified individually.
+- The current policy catalogue has no direct table policies on `public.SkyCall` and `public.wishlist_invites`. Their intended access model must be confirmed (particularly whether `wishlist_invites` is deliberately RPC-only) before any policy or grant changes. Do not add broad client policies simply to silence the advisor.
+- The live schema includes five SECURITY DEFINER functions that are callable by authenticated clients and need a focused source/permission review. Their existence is not automatically a vulnerability; the intended caller, owner checks, search_path and grants must be verified individually. The inspected functions use an empty search_path and deny anon execution. The conversation-creation RPC checks accepted connections and participant limits; the response RPC restricts updates to the request recipient. The account-code request RPC currently returns a distinguishable not-found error and no rate-limit control was visible in its function body, so anti-enumeration/rate-limit protections are a priority before broadening connection invitations.
 - Supabase security advisors currently report those five SECURITY DEFINER RPCs and disabled leaked-password protection. The health advisor returned no findings.
 - The performance advisor reports 17 currently unused indexes. Do not remove them based only on this snapshot; low traffic and recent creation can make valid indexes appear unused. Revisit with query plans and longer usage evidence.
 - No production schema, grants, policies, data or auth settings were changed during this inventory.
@@ -212,3 +212,12 @@ These branches were created from different historical main commits. Do not merge
 - A Capacitor iOS project scaffold also exists at `capacitor/ios/`. Its presence is not evidence of a successful iOS build, signing, TestFlight submission or physical-device test. iOS build validation requires macOS/Xcode; no such validation was established by the Android workflow.
 - CI success proves build/signature checks only. It does not prove real-device installation, update, login, notification, audio, camera or call behaviour.
 
+
+
+### Route and deployment verification limitation
+
+- The current GitHub Pages workflow and Cloudflare Worker workflow are separate deployment targets with different Vite base-path expectations. GitHub Pages builds under `/SkyCall/`; the Worker build uses the root path.
+- The latest observed main-branch GitHub Actions runs for commit `a394ef3` completed successfully for the Pages build/deploy and the Capacitor Android release workflow.
+- A direct live-page fetch through the available web inspection path was unavailable during this audit, so this is not a claim that browser navigation or deep links were verified against production.
+- The `/chat/`, `/wishlist/` and `/movie-night/` routes do not yet exist in the source. No redirect, path persistence or cross-app session behaviour is claimed as tested.
+- The current `src/App.jsx` owns authentication state and renders the Chat overlay; the Supabase client is a singleton module. A same-origin path architecture is a strong candidate, but its actual session persistence and PWA scope behaviour must be proven in a browser test before app extraction.
