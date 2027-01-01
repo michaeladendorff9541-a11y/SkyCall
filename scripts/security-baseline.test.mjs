@@ -50,7 +50,7 @@ test('recovery design requires independent phone and offline recovery layers', a
   const design = await read('../docs/RECOVERY_BACKUP_DESIGN.md');
   assert.match(design, /Layer A — on-phone encrypted vault/);
   assert.match(design, /Layer B — user-controlled offline recovery package/);
-  assert.match(design, /separate, user-controlled recovery secret/);
+  assert.match(design, /dedicated recovery secret, distinct from the account password/);
   assert.match(design, /never upload it automatically/i);
 });
 
@@ -81,8 +81,8 @@ test('recovery documentation does not claim a working vault or E2EE', async () =
 
 test('recovery documentation prohibits storing recovery secrets in browser storage', async () => {
   const design = await read('../docs/RECOVERY_BACKUP_DESIGN.md');
-  assert.match(design, /Do not save the recovery secret in the export file, app storage, logs, analytics, URL, clipboard by default/);
-  assert.match(design, /Do not keep the recovery secret in localStorage, sessionStorage/);
+  assert.match(design, /Do not save the recovery secret in the export file, app storage, logs, analytics, URL, clipboard/);
+  assert.match(design, /do not store plaintext message bodies or recovery secrets there/);
 });
 
 test('CI runs security checks before building and does not deploy pull requests', async () => {
