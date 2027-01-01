@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, Copy, Heart, MessageCircle, Plus, Send, ShieldCheck, Star, Users, X } from 'lucide-react';
 import { supabase } from './supabase';
+import { mergeMessagesById } from './interaction';
 
 export default function Chat({session,onClose}) {
   const uid=session.user.id;
@@ -12,6 +13,8 @@ export default function Chat({session,onClose}) {
   const [profiles,setProfiles]=useState({});
   const [active,setActive]=useState(null);
   const [messages,setMessages]=useState([]);
+  const [messagesLoading,setMessagesLoading]=useState(false);
+  const refreshTimer=useRef(null);
   const [draft,setDraft]=useState('');
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
@@ -85,25 +88,54 @@ export default function Chat({session,onClose}) {
   // Temporary tester chat: message bodies are plaintext and are explicitly marked is_temporary.
   // RLS only exposes these rows to authenticated members of the conversation.
   useEffect(()=>{
-    if(!active?.id){setMessages([]);return;}
+    if(!active?.id){
+      setMessages([]);
+      setMessagesLoading(false);
+      return;
+    }
     let alive=true;
+    setMessages([]);
+    setMessagesLoading(true);
     const loadMessages=async()=>{
-      const {data,error}=await supabase.from('skycall_chat_messages')
-        .select('id,conversation_id,sender_id,body,created_at,is_temporary')
-        .eq('conversation_id',active.id).eq('is_temporary',true)
-        .order('created_at',{ascending:true}).limit(200);
-      if(error){if(alive)setNotice(error.message||'Could not load messages.');return;}
-      if(alive)setMessages(data||[]);
+      try {
+        const {data,error}=await supabase.from('skycall_chat_messages')
+          .select('id,conversation_id,sender_id,body,created_at,is_temporary')
+          .eq('conversation_id',active.id).eq('is_temporary',true)
+          .order('created_at',{ascending:true}).limit(200);
+        if(error)throw error;
+        if(alive)setMessages(current=>mergeMessagesById(data||[],current));
+      } catch(error) {
+        if(alive)setNotice(error.message||'Could not load messages.');
+      } finally {
+        if(alive)setMessagesLoading(false);
+      }
     };
     loadMessages();
     const channel=supabase.channel('skycall-temp-chat-'+active.id)
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'skycall_chat_messages',filter:'conversation_id=eq.'+active.id},payload=>{
         const message=payload.new;
         if(!message?.is_temporary)return;
-        setMessages(current=>current.some(item=>item.id===message.id)?current:[...current,message].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)));
-        if(active?.kind==='direct') refresh().catch(e=>setNotice(e.message||'Could not refresh friendship progress.'));
-      }).subscribe();
-    return ()=>{alive=false;supabase.removeChannel(channel);};
+        setMessages(current=>mergeMessagesById(current,[message]));
+        // Coalesce bursts of incoming messages so friendship data is not
+        // reloaded once for every individual realtime event.
+        if(active.kind==='direct'){
+          if(refreshTimer.current)window.clearTimeout(refreshTimer.current);
+          refreshTimer.current=window.setTimeout(()=>{
+            if(alive)refresh().catch(e=>setNotice(e.message||'Could not refresh friendship progress.'));
+          },700);
+        }
+      }).subscribe(status=>{
+        if(!alive)return;
+        if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){
+          setNotice('Chat connection interrupted. SkyCall will try to reconnect.');
+        }
+      });
+    return ()=>{
+      alive=false;
+      if(refreshTimer.current)window.clearTimeout(refreshTimer.current);
+      refreshTimer.current=null;
+      supabase.removeChannel(channel);
+    };
   },[active?.id,active?.kind,refresh]);
 
   const personLabel=id=>memberProfiles[id]?.display_name||profiles[id]||('SkyCall member '+String(id||'').slice(0,5).toUpperCase());
@@ -181,7 +213,7 @@ export default function Chat({session,onClose}) {
         .insert({conversation_id:active.id,sender_id:uid,body,is_temporary:true})
         .select('id,conversation_id,sender_id,body,created_at,is_temporary').single();
       if(error)throw error;
-      setMessages(current=>current.some(item=>item.id===data.id)?current:[...current,data].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)));
+      setMessages(current=>mergeMessagesById(current,[data]));
       supabase.functions.invoke('skycall-push',{body:{action:'message',message_id:data.id,app_path:import.meta.env.BASE_URL}}).then(({error:pushError})=>{if(pushError)console.warn('SkyCall notification could not be sent:',pushError.message);}).catch(pushError=>console.warn('SkyCall notification could not be sent:',pushError));
       setDraft('');
       // The database trigger awards friendship progress and keepsakes on insert.
@@ -204,8 +236,8 @@ export default function Chat({session,onClose}) {
       </div>}
       {active?<><div className="chat-subhead"><button className="text-button" onClick={()=>setActive(null)}><ArrowLeft size={16}/> All chats</button><strong>{chatName(active)}</strong>{active.kind==='direct'&&<span className="chat-friendship-label"><FriendshipBadge level={personFriendship((active.memberIds||[]).find(id=>id!==uid)).level}/>{personFriendship((active.memberIds||[]).find(id=>id!==uid)).name} · Level {personFriendship((active.memberIds||[]).find(id=>id!==uid)).level}</span>}<span><ShieldCheck size={14}/> Temporary · not E2EE</span></div>
         {active.kind==='direct'&&<section className="shared-keepsakes" aria-label="Shared friendship keepsakes"><div className="shared-keepsakes-heading"><Heart size={15}/><strong>Your shared keepsakes</strong><span>{personKeepsakes((active.memberIds||[]).find(id=>id!==uid)).length}/8</span></div>{personKeepsakes((active.memberIds||[]).find(id=>id!==uid)).length===0?<p className="shared-keepsakes-empty">Your first little keepsake will appear here when you reach Familiar Faces.</p>:<div className="shared-keepsakes-list">{personKeepsakes((active.memberIds||[]).find(id=>id!==uid)).map(item=><article className="shared-keepsake" key={item.level}><Heart size={25} strokeWidth={1.35} style={{color:item.color}}/><div><strong>{item.name}</strong><small>{item.rarity} · Level {item.level}</small><p>{item.note}</p></div><span className="keepsake-lock" title="Shared and non-tradeable">Shared</span></article>)}</div>}<p className="keepsake-footnote">These are fixed keepsakes earned together. They belong to this connection and cannot be gifted, traded, or transferred.</p></section>}
-        <div className="chat-messages" aria-live="polite">
-          {messages.length===0?<div className="chat-encryption-hold"><MessageCircle size={26}/><strong>No messages yet</strong><p>Send a message to start the conversation. Remember that temporary messages are not end-to-end encrypted.</p></div>:messages.map(message=><article key={message.id} className={'chat-bubble '+(message.sender_id===uid?'mine':'theirs')}><p>{message.body}</p><time>{message.sender_id===uid?'You':'Member'} · {new Date(message.created_at).toLocaleString()}</time></article>)}
+        <div className="chat-messages" aria-live="polite" aria-busy={messagesLoading}>
+          {messagesLoading?<div className="chat-loading" role="status">Loading messages…</div>:messages.length===0?<div className="chat-encryption-hold"><MessageCircle size={26}/><strong>No messages yet</strong><p>Send a message to start the conversation. Remember that temporary messages are not end-to-end encrypted.</p></div>:messages.map(message=><article key={message.id} className={'chat-bubble '+(message.sender_id===uid?'mine':'theirs')}><p>{message.body}</p><time>{message.sender_id===uid?'You':'Member'} · {new Date(message.created_at).toLocaleString()}</time></article>)}
         </div>
         <form className="chat-compose" onSubmit={sendMessage}><input value={draft} onChange={e=>setDraft(e.target.value)} maxLength={4000} placeholder="Write a temporary message…" aria-label="Message" autoComplete="off"/><button className="primary" disabled={!draft.trim()||busy} aria-label="Send message"><Send size={17}/></button></form>
       </>:<div className="chat-body">
