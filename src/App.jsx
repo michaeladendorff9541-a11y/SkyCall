@@ -655,7 +655,28 @@ function ProductCard({product:p,onEdit,onToggle,onDelete}) {
 }
 
 function LoadingScreen() {
+  const audioRef = useRef(null);
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return undefined;
+    let disposed = false;
+    audio.volume = 0.14;
+    const startBirdsong = () => {
+      if (disposed) return;
+      const playback = audio.play();
+      if (playback && typeof playback.catch === 'function') playback.catch(() => {});
+    };
+    startBirdsong();
+    document.addEventListener('pointerdown', startBirdsong, { once: true });
+    return () => {
+      disposed = true;
+      document.removeEventListener('pointerdown', startBirdsong);
+      audio.pause();
+      audio.currentTime = 0;
+    };
+  }, []);
   return <main className="splash-screen" role="status" aria-label="SkyCall is loading">
+    <audio ref={audioRef} src="https://upload.wikimedia.org/wikipedia/commons/2/2f/Birds_chirping_in_a_garden.ogg" preload="auto" loop aria-hidden="true" />
     <div className="splash-brand">
       <span>SkyCall</span>
       <svg viewBox="0 0 220 68" aria-hidden="true">
