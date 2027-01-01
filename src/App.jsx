@@ -136,6 +136,13 @@ export default function App() {
     if (!showAppManager || !session?.user?.id) return;
     let active = true;
     (async () => {
+      if (Capacitor.isNativePlatform()) {
+        if (active) {
+          setPushEnabled(false);
+          setPushStatus('Native notifications will be added separately. Browser notifications remain available on the website and installed PWA.');
+        }
+        return;
+      }
       if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
         if (active) setPushStatus('Push notifications are not supported by this browser.');
         return;
@@ -342,6 +349,10 @@ export default function App() {
   }
 
   async function enablePush() {
+    if (Capacitor.isNativePlatform()) {
+      setPushStatus('Native notifications will be added in a later app update. You can still enable notifications on the website or installed PWA.');
+      return;
+    }
     if (pushBusy) return;
     if (!pushPublicKey) { setPushStatus('The push service is not configured yet.'); return; }
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -388,11 +399,16 @@ export default function App() {
   }
 
   async function disablePush() {
+    if (Capacitor.isNativePlatform()) {
+      setPushEnabled(false);
+      setPushStatus('Native notifications are not enabled in this app build.');
+      return;
+    }
     if (pushBusy) return;
     setPushBusy(true);
     try {
-      const registration = await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager.getSubscription();
+      const registration = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
+      const subscription = await registration?.pushManager?.getSubscription();
       if (subscription) {
         const { error } = await supabase.from('skycall_push_subscriptions')
           .delete().eq('user_id', session.user.id).eq('endpoint', subscription.endpoint);
@@ -409,9 +425,14 @@ export default function App() {
   }
 
   async function signOutUser() {
+    // The native app intentionally does not register the website's service
+    // worker. Use getRegistration() instead of .ready so logout never waits
+    // forever when there is no PWA worker (or when storage is unavailable).
     try {
-      const registration = await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager.getSubscription();
+      const registration = !Capacitor.isNativePlatform() && 'serviceWorker' in navigator
+        ? await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL)
+        : null;
+      const subscription = await registration?.pushManager?.getSubscription();
       if (subscription && session?.user?.id) {
         await supabase.from('skycall_push_subscriptions')
           .delete().eq('user_id', session.user.id).eq('endpoint', subscription.endpoint);
