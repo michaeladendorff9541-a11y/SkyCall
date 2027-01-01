@@ -45,3 +45,50 @@ test('browser source contains no service-role credential configuration or PEM pr
   assert.doesNotMatch(source, /SUPABASE_SERVICE_ROLE_KEY|VITE_SUPABASE_SERVICE_ROLE_KEY|service_role_key/i);
   assert.doesNotMatch(source, /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/);
 });
+
+test('recovery design requires independent phone and offline recovery layers', async () => {
+  const design = await read('../docs/RECOVERY_BACKUP_DESIGN.md');
+  assert.match(design, /Layer A — on-phone encrypted vault/);
+  assert.match(design, /Layer B — user-controlled offline recovery package/);
+  assert.match(design, /separate, user-controlled recovery secret/);
+  assert.match(design, /never upload it automatically/i);
+});
+
+test('recovery design requires fail-safe import and preservation of existing state', async () => {
+  const design = await read('../docs/RECOVERY_BACKUP_DESIGN.md');
+  assert.match(design, /Authenticate the complete package before importing/);
+  assert.match(design, /Never partially import a failed package/);
+  assert.match(design, /preserve the pre-restore local state/i);
+  assert.match(design, /Wrong recovery secret/);
+  assert.match(design, /One-bit corruption \/ tampering/);
+  assert.match(design, /Interrupted import/);
+});
+
+test('recovery design covers Android and iPhone restore testing', async () => {
+  const design = await read('../docs/RECOVERY_BACKUP_DESIGN.md');
+  assert.match(design, /iOS Safari and installed PWA/);
+  assert.match(design, /Android Chrome and installed PWA/);
+  assert.match(design, /second device/);
+});
+
+test('recovery documentation does not claim a working vault or E2EE', async () => {
+  const design = await read('../docs/RECOVERY_BACKUP_DESIGN.md');
+  assert.match(design, /No recovery vault or E2EE is implemented/);
+  assert.match(design, /phone-local vault, offline export\/import, protocol backup integration, and recovery tests have not been implemented/);
+  const chat = await read('../src/Chat.jsx');
+  assert.match(chat, /NOT END-TO-END ENCRYPTED/);
+});
+
+test('recovery documentation prohibits storing recovery secrets in browser storage', async () => {
+  const design = await read('../docs/RECOVERY_BACKUP_DESIGN.md');
+  assert.match(design, /Do not save the recovery secret in the export file, app storage, logs, analytics, URL, clipboard by default/);
+  assert.match(design, /Do not keep the recovery secret in localStorage, sessionStorage/);
+});
+
+test('CI runs security checks before building and does not deploy pull requests', async () => {
+  const workflow = await read('../.github/workflows/deploy.yml');
+  assert.match(workflow, /npm run test:security/);
+  assert.match(workflow, /npm run build/);
+  assert.match(workflow, /if: github\.event_name != 'pull_request'/);
+  assert.ok(workflow.indexOf('npm run test:security') < workflow.indexOf('npm run build'));
+});
