@@ -1,0 +1,126 @@
+name: Deploy SkyCall to Cloudflare Pages
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.js'
+      - 'scripts/android-hosting-check.mjs'
+      - 'scripts/startup-browser-smoke-test.mjs'
+      - '.github/workflows/deploy-pages-cloudflare.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.js'
+      - 'scripts/android-hosting-check.mjs'
+      - 'scripts/startup-browser-smoke-test.mjs'
+      - '.github/workflows/deploy-pages-cloudflare.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: skycall-cloudflare-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test retailer search destinations
+        run: npm run test:retailers
+
+      - name: Test interactive state helpers
+        run: npm run test:interaction
+
+      - name: Run Capacitor migration readiness inventory
+        run: npm run audit:capacitor
+
+      - name: Validate required Supabase build configuration
+        shell: bash
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          test -n "$VITE_SUPABASE_URL"
+          test -n "$VITE_SUPABASE_ANON_KEY"
+          case "$VITE_SUPABASE_URL" in https://*.supabase.co) ;; *) echo "Supabase URL must use the expected HTTPS project origin."; exit 1 ;; esac
+
+      - name: Build for the root Cloudflare Pages origin
+        run: npm run build
+        env:
+          VITE_BASE_PATH: /
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+
+      - name: Verify local build and Android hosting assets
+        run: node scripts/android-hosting-check.mjs
+        env:
+          SKYCALL_ANDROID_ORIGIN: https://skycall-cng.pages.dev
+          SKYCALL_BUILD_DIR: dist
+          SKYCALL_SKIP_REMOTE_CHECK: 'true'
+
+      - name: Check whether Cloudflare deployment is configured
+        if: github.event_name != 'pull_request'
+        id: cloudflare
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Cloudflare Pages deployment was not run because CLOUDFLARE_API_TOKEN is not configured."
+            exit 1
+          fi
+
+      - name: Deploy to Cloudflare Pages
+        if: github.event_name != 'pull_request'
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: bb893efcd3cad21784515927b34d52c8
+          wranglerVersion: "4"
+          command: pages deploy dist --project-name skycall --branch main
+
+      - name: Verify the new public origin and Android hosting assets
+        if: github.event_name != 'pull_request'
+        run: node scripts/android-hosting-check.mjs
+        env:
+          SKYCALL_ANDROID_ORIGIN: https://skycall-cng.pages.dev
+
+      - name: Install Chromium browser-test dependency
+        if: github.event_name != 'pull_request'
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+
+      - name: Test new-origin cold startup and failure recovery
+        if: github.event_name != 'pull_request'
+        run: node scripts/startup-browser-smoke-test.mjs
+        env:
+          SKYCALL_STARTUP_TEST_ORIGIN: https://skycall-cng.pages.dev
