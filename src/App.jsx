@@ -839,7 +839,7 @@ function ProductCard({product:p,onEdit,onToggle,onDelete}) {
   const sellerLinks=retailerLinks(p.country_code || Object.entries(countries).find(([,item])=>item.currency===p.currency_code)?.[0] || 'IN',p.name);
   const currencyCode=p.currency_code || 'INR';
   return <article className={'product-card '+(p.status==='purchased'?'is-bought':'')}>
-    <div className="product-image">{p.image_url?<img src={p.image_url} alt={p.name} onError={e=>e.currentTarget.style.display='none'}/>:<div className="image-placeholder"><ImageIcon size={25}/></div>}<button className="round-action edit" onClick={onEdit} title="Edit"><Pencil size={15}/></button></div>
+    <div className="product-image">{p.image_url?<img src={p.image_url} alt={p.name} loading="lazy" decoding="async" onError={e=>e.currentTarget.style.display='none'}/>:<div className="image-placeholder"><ImageIcon size={25}/></div>}<button className="round-action edit" onClick={onEdit} title="Edit"><Pencil size={15}/></button></div>
     <div className="product-info">
       <div className="card-top"><span className="category">{p.category||'Wishlist'}</span>{p.status==='purchased'&&<span className="bought"><Check size={12}/> Bought</span>}</div>
       <h3>{p.name}</h3>
