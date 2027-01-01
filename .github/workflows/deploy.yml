@@ -27,6 +27,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Test retailer search destinations
+        run: npm run test:retailers
       - name: Validate required Supabase build configuration
         shell: bash
         env:
