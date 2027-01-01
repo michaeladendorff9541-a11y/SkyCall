@@ -12,10 +12,6 @@ function writeLocalSetting(key, value) {
   try { window.localStorage.setItem(key, value); return true; } catch { return false; }
 }
 
-function removeLocalSetting(key) {
-  try { window.localStorage.removeItem(key); return true; } catch { return false; }
-}
-
 const UPDATE_ANNOUNCEMENT_ID = 'skycall-hearts-launch-2026-12';
 const blank = { name:'', description:'', price:'', min_price:'', max_price:'', sale_percentage:20, currency_code:'INR', country_code:'IN', product_url:'', image_url:'', category:'Wishlist', store_location:'', status:'wanted' };
 const countries = {
