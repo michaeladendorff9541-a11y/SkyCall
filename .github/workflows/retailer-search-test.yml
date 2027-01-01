@@ -31,5 +31,7 @@ jobs:
         run: npm run test:retailers
       - name: Run interactive state regression tests
         run: npm run test:interaction
+      - name: Run Capacitor migration readiness inventory
+        run: npm run audit:capacitor
       - name: Build production bundle
         run: npm run build
