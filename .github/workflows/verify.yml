@@ -1,0 +1,33 @@
+name: Verify SkyCall changes
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Test retailer search destinations
+        run: npm run test:retailers
+      - name: Test interactive state helpers
+        run: npm run test:interaction
+      - name: Test Discover validation and filtering
+        run: npm run test:discover
+      - name: Audit Capacitor migration readiness
+        run: npm run audit:capacitor
+      - name: Build SkyCall
+        run: npm run build

@@ -19,7 +19,8 @@
     "cap:sync:android": "npm run build:native && cap sync android",
     "cap:sync:ios": "npm run build:native && cap sync ios",
     "cap:sync:all": "npm run build:native && cap sync",
-    "cap:version": "cap --version"
+    "cap:version": "cap --version",
+    "test:discover": "node --test tests/discover.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
