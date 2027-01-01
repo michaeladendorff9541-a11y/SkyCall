@@ -1454,3 +1454,17 @@ body {
 .keepsake-footnote{margin:8px 0 0;color:#a3978d;font-size:9px;line-height:1.45}
 .keepsake-count{display:flex!important;align-items:center;gap:4px;color:#a08d82!important}
 @media(max-width:560px){.shared-keepsakes{max-height:38%;padding:10px 12px}.shared-keepsakes-list{grid-template-columns:1fr;gap:2px}.shared-keepsake{padding:6px 0}}
+
+
+/* About dialog and required third-party audio attribution */
+.about-footer-link,.about-text-link{padding:0;border:0;background:transparent;color:#9a8e82;font:inherit;font-size:10px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.about-modal{max-width:500px;max-height:88dvh;overflow:auto}
+.about-intro{margin:0 0 18px;color:#756d62;font-size:13px;line-height:1.7}
+.about-credit{padding:16px;border:1px solid #e9e1d7;border-radius:13px;background:#faf7f1}
+.about-credit h3{margin:4px 0 8px;color:#5e5148;font:600 17px Georgia,serif}
+.about-credit>p:not(.eyebrow){margin:7px 0;color:#756d62;font-size:11px;line-height:1.65}
+.about-credit-links{display:grid;gap:8px;margin-top:12px!important}
+.about-credit-links a{display:inline-flex;align-items:center;gap:5px;color:#8a715f;font-size:11px;text-decoration:underline;text-underline-offset:3px}
+.about-modification{padding-top:10px;border-top:1px solid #e9e1d7}
+.about-version{margin:16px 0 0;color:#a49a8d;font-size:10px}
+@media(max-width:560px){.about-modal{max-height:90dvh}.about-credit{padding:13px}}
