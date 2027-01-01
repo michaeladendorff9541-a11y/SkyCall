@@ -14,7 +14,13 @@ function syncInstalledMode() {
 }
 
 syncInstalledMode();
-window.matchMedia('(display-mode: standalone)').addEventListener?.('change', syncInstalledMode);
+const standaloneQuery = window.matchMedia('(display-mode: standalone)');
+if (standaloneQuery.addEventListener) {
+  standaloneQuery.addEventListener('change', syncInstalledMode);
+} else if (standaloneQuery.addListener) {
+  // Compatibility fallback for older Safari versions.
+  standaloneQuery.addListener(syncInstalledMode);
+}
 window.addEventListener('pageshow', syncInstalledMode);
 
 ReactDOM.createRoot(document.getElementById('root')).render(
