@@ -11,7 +11,7 @@ const APP_SHELL = [
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
-  self.skipWaiting();
+  // On updates, wait until the user chooses to install the new version.
 });
 
 self.addEventListener('activate', event => {
