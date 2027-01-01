@@ -178,6 +178,9 @@ export default function Chat({session,onClose}) {
       if(error)throw error;
       setMessages(current=>current.some(item=>item.id===data.id)?current:[...current,data].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)));
       setDraft('');
+      // The database trigger awards friendship progress and keepsakes on insert.
+      // Refresh the direct-connection summary so the new level appears immediately.
+      if(active.kind==='direct') await refresh();
     }catch(error){setNotice(error.message||'Message could not be sent.');}
     finally{setBusy(false);}
   };
