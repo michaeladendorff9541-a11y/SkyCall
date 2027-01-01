@@ -4,6 +4,18 @@ import { isSupabaseConfigured, supabase } from './supabase';
 const Chat = lazy(() => import('./Chat'));
 import { APP_VERSION } from './version';
 
+function readLocalSetting(key) {
+  try { return window.localStorage.getItem(key); } catch { return null; }
+}
+
+function writeLocalSetting(key, value) {
+  try { window.localStorage.setItem(key, value); return true; } catch { return false; }
+}
+
+function removeLocalSetting(key) {
+  try { window.localStorage.removeItem(key); return true; } catch { return false; }
+}
+
 const UPDATE_ANNOUNCEMENT_ID = 'skycall-hearts-launch-2026-12';
 const blank = { name:'', description:'', price:'', min_price:'', max_price:'', sale_percentage:20, currency_code:'INR', country_code:'IN', product_url:'', image_url:'', category:'Wishlist', store_location:'', status:'wanted' };
 const countries = {
@@ -88,7 +100,7 @@ export default function App() {
   const [invite,setInvite] = useState('');
   const [inviteBusy,setInviteBusy] = useState(false);
   const [inviteCode,setInviteCode] = useState('');
-  const [country,setCountry] = useState(() => localStorage.getItem('skycall-country') || 'IN');
+  const [country,setCountry] = useState(() => readLocalSetting('skycall-country') || 'IN');
   const [guideOpen,setGuideOpen] = useState(false);
   const [guideStep,setGuideStep] = useState(0);
   const [firstGuide,setFirstGuide] = useState(false);
@@ -169,7 +181,7 @@ export default function App() {
   function changeCountry(event) {
     const selected = event.target.value;
     setCountry(selected);
-    localStorage.setItem('skycall-country', selected);
+    writeLocalSetting('skycall-country', selected);
   }
 
   useEffect(() => {
@@ -290,11 +302,11 @@ export default function App() {
   useEffect(() => {
     if (!session?.user?.id) return;
     const key = `${UPDATE_ANNOUNCEMENT_ID}-${session.user.id}`;
-    setUpdateAnnouncementOpen(localStorage.getItem(key) !== 'dismissed');
+    setUpdateAnnouncementOpen(readLocalSetting(key) !== 'dismissed');
   }, [session?.user?.id]);
 
   function dismissUpdateAnnouncement() {
-    if (session?.user?.id) localStorage.setItem(`${UPDATE_ANNOUNCEMENT_ID}-${session.user.id}`, 'dismissed');
+    if (session?.user?.id) writeLocalSetting(`${UPDATE_ANNOUNCEMENT_ID}-${session.user.id}`, 'dismissed');
     setUpdateAnnouncementOpen(false);
   }
 
@@ -424,13 +436,13 @@ export default function App() {
 
   useEffect(() => {
     if (!session) { setGuideOpen(false); setCozyIntroOpen(false); setLensPhoto(null); return; }
-    const seen=localStorage.getItem(`skycall-guide-${session.user.id}`);
+    const seen=readLocalSetting(`skycall-guide-${session.user.id}`);
     if (!seen) { setGuideStep(0); setFirstGuide(true); setGuideOpen(true); }
   }, [session]);
 
   function closeGuide() {
     setGuideOpen(false);
-    if (session) localStorage.setItem(`skycall-guide-${session.user.id}`,'seen');
+    if (session) writeLocalSetting(`skycall-guide-${session.user.id}`,'seen');
     setFirstGuide(false);
   }
 
@@ -438,9 +450,9 @@ export default function App() {
     closeGuide();
     if (firstGuide && session) {
       const welcomeKey=`skycall-welcome-${session.user.id}`;
-      if (!localStorage.getItem(welcomeKey)) {
+      if (!readLocalSetting(welcomeKey)) {
         setCozyIntroOpen(true);
-        localStorage.setItem(welcomeKey,'shown');
+        writeLocalSetting(welcomeKey,'shown');
       }
     }
   }
@@ -823,7 +835,7 @@ export default function App() {
     {profileOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setProfileOpen(false)}}><section className="modal profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-title"><div className="modal-head"><div><p className="eyebrow">YOUR SKYCall IDENTITY</p><h2 id="profile-title">Your profile</h2></div><button className="icon-button" onClick={()=>setProfileOpen(false)} aria-label="Close profile"><X size={18}/></button></div><form onSubmit={saveProfile} className="profile-form"><div className="profile-photo-row"><div className="profile-photo-large">{profilePreview?<img src={profilePreview} alt="Selected profile preview"/>:profile.avatar_url&&!profilePhoto?<img src={profile.avatar_url} alt="Your current profile picture"/>:<Users size={34}/>}</div><div><label className="secondary profile-photo-button"><Camera size={15}/> Choose profile picture<input ref={profilePhotoRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseProfilePhoto}/></label><small>JPG, PNG or WebP · maximum 3 MB</small>{profilePhoto&&<button type="button" className="text-button" onClick={()=>{setProfilePhoto(null);if(profilePhotoRef.current)profilePhotoRef.current.value='';}}>Cancel new photo</button>}</div></div><label>Display name<input value={profileName} onChange={e=>setProfileName(e.target.value)} maxLength={40} placeholder="What should people call you?"/></label><label>Status message<textarea value={profileStatus} onChange={e=>setProfileStatus(e.target.value)} maxLength={100} rows={3} placeholder="A little note about what you're up to…"/></label><p className="profile-hint">Your name, status and profile picture are visible only to your accepted SkyCall connections and people who share your wishlist. Profile photos are stored in private storage.</p><div className="form-footer"><button type="button" className="secondary" onClick={()=>setProfileOpen(false)}>Cancel</button><button className="primary" disabled={profileBusy}>{profileBusy?'Saving…':'Save profile'}</button></div></form></section></div>}
     {showChat&&<Suspense fallback={<div className="loading" role="status">Opening chat…</div>}><Chat session={session} onClose={()=>setShowChat(false)}/></Suspense>}
     {guideOpen&&<GuideModal step={guideStep} setStep={setGuideStep} onClose={closeGuide} onComplete={completeGuide}/>}
-    {showForm&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowForm(false)}}><section className="modal"><div className="modal-head"><div><p className="eyebrow">{editing?'MAKE A CHANGE':'SAVE SOMETHING LOVELY'}</p><h2>{editing?'Edit product':'Add to the wishlist'}</h2></div><button className="icon-button" onClick={()=>setShowForm(false)}><X/></button></div><form onSubmit={saveProduct} className="form-grid"><label className="full">Product name *<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="What caught your eye?"/></label><label className="full">Description<textarea value={form.description||''} onChange={e=>setForm({...form,description:e.target.value})} placeholder="A few details…"/></label><label>Country & currency<select value={form.country_code} onChange={e=>{const selected=e.target.value;setForm({...form,country_code:selected,currency_code:countries[selected].currency});setCountry(selected);localStorage.setItem('skycall-country',selected);}}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><label>Current price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.price??''} onChange={e=>setForm({...form,price:e.target.value})} placeholder="Optional"/></label><label>Minimum price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.min_price??''} onChange={e=>setForm({...form,min_price:e.target.value})} placeholder="Optional"/></label><label>Maximum price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.max_price??''} onChange={e=>setForm({...form,max_price:e.target.value})} placeholder="Optional"/></label><label>Sale target (%)<input type="number" min="1" max="100" step="1" value={form.sale_percentage??20} onChange={e=>setForm({...form,sale_percentage:e.target.value})} required/></label><p className="form-hint full">Saved with this item. Automatic price monitoring and push alerts aren’t available in the free version.</p><label>Category<input value={form.category||''} onChange={e=>setForm({...form,category:e.target.value})} placeholder="Fashion, home…"/></label><label className="full">Product image URL<input type="url" value={form.image_url||''} onChange={e=>setForm({...form,image_url:e.target.value})} placeholder="https://…"/></label><label className="full">Shopping link<input type="url" value={form.product_url||''} onChange={e=>setForm({...form,product_url:e.target.value})} placeholder="https://…"/></label><label className="full">Store / location<input value={form.store_location||''} onChange={e=>setForm({...form,store_location:e.target.value})} placeholder={`Store name or city in ${countries[form.country_code].name}`}/></label><label>Status<select value={form.status||'wanted'} onChange={e=>setForm({...form,status:e.target.value})}><option value="wanted">Still wanted</option><option value="purchased">Bought</option></select></label><div className="form-footer full"><button type="button" className="secondary" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary" disabled={saving}>{saving?'Saving…':'Save product'}</button></div></form></section></div>}
+    {showForm&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowForm(false)}}><section className="modal"><div className="modal-head"><div><p className="eyebrow">{editing?'MAKE A CHANGE':'SAVE SOMETHING LOVELY'}</p><h2>{editing?'Edit product':'Add to the wishlist'}</h2></div><button className="icon-button" onClick={()=>setShowForm(false)}><X/></button></div><form onSubmit={saveProduct} className="form-grid"><label className="full">Product name *<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="What caught your eye?"/></label><label className="full">Description<textarea value={form.description||''} onChange={e=>setForm({...form,description:e.target.value})} placeholder="A few details…"/></label><label>Country & currency<select value={form.country_code} onChange={e=>{const selected=e.target.value;setForm({...form,country_code:selected,currency_code:countries[selected].currency});setCountry(selected);writeLocalSetting('skycall-country',selected);}}>{Object.entries(countries).map(([code,item])=><option key={code} value={code}>{item.name} · {item.currency}</option>)}</select></label><label>Current price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.price??''} onChange={e=>setForm({...form,price:e.target.value})} placeholder="Optional"/></label><label>Minimum price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.min_price??''} onChange={e=>setForm({...form,min_price:e.target.value})} placeholder="Optional"/></label><label>Maximum price ({currencyInfo(form.currency_code).symbol})<input type="number" min="0" step={form.currency_code==='INR'?'1':'0.01'} value={form.max_price??''} onChange={e=>setForm({...form,max_price:e.target.value})} placeholder="Optional"/></label><label>Sale target (%)<input type="number" min="1" max="100" step="1" value={form.sale_percentage??20} onChange={e=>setForm({...form,sale_percentage:e.target.value})} required/></label><p className="form-hint full">Saved with this item. Automatic price monitoring and push alerts aren’t available in the free version.</p><label>Category<input value={form.category||''} onChange={e=>setForm({...form,category:e.target.value})} placeholder="Fashion, home…"/></label><label className="full">Product image URL<input type="url" value={form.image_url||''} onChange={e=>setForm({...form,image_url:e.target.value})} placeholder="https://…"/></label><label className="full">Shopping link<input type="url" value={form.product_url||''} onChange={e=>setForm({...form,product_url:e.target.value})} placeholder="https://…"/></label><label className="full">Store / location<input value={form.store_location||''} onChange={e=>setForm({...form,store_location:e.target.value})} placeholder={`Store name or city in ${countries[form.country_code].name}`}/></label><label>Status<select value={form.status||'wanted'} onChange={e=>setForm({...form,status:e.target.value})}><option value="wanted">Still wanted</option><option value="purchased">Bought</option></select></label><div className="form-footer full"><button type="button" className="secondary" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary" disabled={saving}>{saving?'Saving…':'Save product'}</button></div></form></section></div>}
   </div>;
 }
 
