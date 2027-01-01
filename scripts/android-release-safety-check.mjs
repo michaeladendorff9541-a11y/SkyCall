@@ -8,6 +8,7 @@ const webManifest = fs.readFileSync('public/manifest.webmanifest', 'utf8');
 const launcher = fs.readFileSync('android/app/src/main/res/mipmap/ic_launcher.xml', 'utf8');
 const adaptiveLauncher = fs.readFileSync('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml', 'utf8');
 const launcherForeground = fs.readFileSync('android/app/src/main/res/drawable/ic_launcher_foreground.xml', 'utf8');
+const launcherMonochrome = fs.readFileSync('android/app/src/main/res/drawable/ic_launcher_monochrome.xml', 'utf8');
 const launcherColors = fs.readFileSync('android/app/src/main/res/values/colors.xml', 'utf8');
 
 const checks = [
@@ -27,6 +28,8 @@ const checks = [
   ['Legacy Android launcher uses the white and navy PWA mark', /#FFFFFF/.test(launcher) && /#15122F/.test(launcher) && /strokeLineCap="round"/.test(launcher)],
   ['Adaptive Android launcher uses the same foreground mark', /@drawable\/ic_launcher_foreground/.test(adaptiveLauncher) && /#15122F/.test(launcherForeground)],
   ['Adaptive Android launcher background is white', /#FFFFFF/.test(launcherColors)],
+  ['Adaptive Android launcher includes a monochrome themed-icon layer', /<monochrome/.test(adaptiveLauncher) && /ic_launcher_monochrome/.test(adaptiveLauncher) && /#FFFFFFFF/.test(launcherMonochrome)],
+  ['Adaptive Android artwork stays within the recommended safe zone', /android:scaleX="0\.80"/.test(launcherForeground) && /android:scaleY="0\.80"/.test(launcherForeground) && /android:scaleX="0\.80"/.test(launcherMonochrome) && /android:scaleY="0\.80"/.test(launcherMonochrome)],
   ['Chat privacy notice has dismissible state', /encryptionNoticeDismissed,setEncryptionNoticeDismissed\]\s*=\s*useState\(false\)/.test(chat)],
   ['Chat privacy notice is conditionally displayed', /!encryptionNoticeDismissed\s*&&\s*<div className="chat-security-warning"/.test(chat)],
   ['Chat privacy notice has an accessible close button', /onClick=\{\(\)\s*=>\s*setEncryptionNoticeDismissed\(true\)\}\s+aria-label="Close privacy and encryption notice"/.test(chat)],
