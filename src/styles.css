@@ -1590,3 +1590,60 @@ select:focus-visible {
 @media (max-width: 560px) {
   .about-download { width: 100%; box-sizing: border-box; }
 }
+
+
+/* SkyCall Discover */
+.discover-open-button{border:1px solid #ded4c5;background:#f8f4ed;color:#75624d;border-radius:12px;padding:9px 12px;display:inline-flex;align-items:center;gap:7px;font-weight:700;font-size:12px}
+.discover-open-button:hover{background:#eee7dc}
+.discover-overlay{position:fixed;inset:0;z-index:8;background:#f5f1e9;overflow:auto}
+.discover-window{min-height:100dvh}
+.discover-header{position:sticky;top:0;z-index:2;min-height:72px;padding:12px max(4vw,18px);display:flex;align-items:center;gap:16px;background:rgba(251,249,244,.96);border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}
+.discover-heading{display:flex;align-items:center;gap:11px;flex:1}
+.discover-heading .eyebrow{margin:0 0 3px}
+.discover-heading h2{font:700 19px Manrope,sans-serif;margin:0}
+.discover-mark,.discover-intro-icon,.discover-category-icon{display:grid;place-items:center;flex:0 0 auto;background:#eee6da;color:#8d765d;border-radius:14px;width:42px;height:42px}
+.discover-content{max-width:1120px;margin:0 auto;padding:34px 26px 60px}
+.discover-intro{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:28px 30px;background:#eee7dc;border-radius:20px;margin-bottom:23px}
+.discover-intro .eyebrow{margin-bottom:8px}
+.discover-intro h1{font:700 clamp(25px,4vw,36px) Manrope,sans-serif;letter-spacing:-1.1px;margin:0 0 8px;color:var(--ink)}
+.discover-intro p:last-child{color:#81786c;font-size:13px;margin:0;line-height:1.6}
+.discover-intro-icon{width:62px;height:62px;border-radius:20px}
+.discover-search-row{display:flex;gap:10px}
+.discover-search{height:46px;display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:0 14px;background:var(--paper);border:1px solid var(--line);border-radius:12px;color:#9a9185}
+.discover-search input{border:0;outline:0;background:transparent;width:100%;min-width:0;color:var(--ink);font-size:13px}
+.discover-categories{display:flex;gap:7px;overflow-x:auto;padding:15px 0 18px;scrollbar-width:thin}
+.discover-categories button{flex:0 0 auto;border:0;border-radius:20px;padding:8px 12px;background:#eee8de;color:#82786b;font-size:11px;font-weight:700}
+.discover-categories button.active{background:#8d765d;color:white}
+.discover-notice{padding:11px 14px;border-radius:10px;background:#eee7dc;color:#75624d;font-size:12px}
+.discover-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.discover-card{min-width:0;display:flex;flex-direction:column;padding:17px;background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 5px 18px #55452b08}
+.discover-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.discover-category-icon{width:38px;height:38px;border-radius:12px}
+.discover-status{display:inline-flex;align-items:center;border-radius:20px;padding:5px 9px;background:#eee8de;color:#7c705f;font-size:10px;font-weight:700}
+.discover-status.status-available{background:#e4eee4;color:#54735a}
+.discover-status.status-upcoming{background:#f2eadb;color:#8a6a3f}
+.discover-status.status-delayed,.discover-status.status-unavailable{background:#f2e4df;color:#936353}
+.discover-type{margin:13px 0 4px;color:#a08d77;font-size:10px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase}
+.discover-card h3{font:700 17px Manrope,sans-serif;letter-spacing:-.3px;margin:0 0 7px;overflow-wrap:anywhere}
+.discover-description,.discover-availability-note{font-size:12px;line-height:1.55;color:var(--muted);margin:0 0 9px;overflow-wrap:anywhere}
+.discover-detail{display:flex;align-items:center;gap:6px;color:#82786b;font-size:11px;margin:8px 0}
+.discover-source{display:inline-flex;align-items:center;gap:5px;color:#8d765d;font-size:11px;font-weight:700;text-decoration:none;margin:7px 0 12px}
+.discover-card-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:10px;border-top:1px solid #eee8de;color:#a0988c;font-size:10px}
+.discover-card-footer>div{display:flex;gap:3px}
+.discover-card-footer .icon-button{padding:7px}
+.discover-empty{grid-column:1/-1;display:grid;justify-items:center;text-align:center;gap:10px;padding:50px 20px;border:1px dashed #ddd2c2;border-radius:17px;color:#9a8b78}
+.discover-empty h3{font:700 19px Manrope,sans-serif;color:var(--ink);margin:0}
+.discover-empty p{font-size:12px;color:var(--muted);margin:0 0 7px}
+.discover-transparency{margin-top:24px;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:#faf8f3}
+.discover-transparency strong{font:700 12px Manrope,sans-serif}
+.discover-transparency p{font-size:11px;line-height:1.6;color:var(--muted);margin:6px 0 0}
+.discover-editor{width:min(100%,650px)}
+.discover-form{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.discover-form label{display:grid;gap:7px;color:#756d62;font-size:11px;font-weight:700;min-width:0}
+.discover-form label.full,.discover-form .full{grid-column:1/-1}
+.discover-form input,.discover-form textarea,.discover-form select{width:100%;min-width:0;border:1px solid #e5ddd1;background:#fffdf9;border-radius:10px;padding:11px 12px;color:var(--ink);font-size:13px;font-weight:400}
+.discover-form textarea{resize:vertical}
+.discover-field-error{grid-column:1/-1;color:#a34e42;font-size:11px;margin:-7px 0 0}
+.discover-form-note{grid-column:1/-1;padding:11px 12px;background:#f1ece3;border-radius:10px;color:#81786c;font-size:11px;line-height:1.5;margin:0}
+@media(max-width:760px){.discover-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.discover-content{padding:24px 17px 45px}.discover-header{min-height:65px}}
+@media(max-width:560px){.discover-open-button{padding:8px 9px;font-size:11px;gap:5px}.discover-header{gap:8px;padding-left:10px;padding-right:12px}.discover-add{padding:10px 11px;font-size:11px}.discover-content{padding:19px 13px 35px}.discover-intro{padding:20px 17px}.discover-intro-icon{width:44px;height:44px;border-radius:14px}.discover-search-row>.secondary{padding:9px}.discover-grid{grid-template-columns:1fr 1fr;gap:9px}.discover-card{padding:12px}.discover-card h3{font-size:14px}.discover-description,.discover-availability-note{font-size:11px}.discover-status{font-size:9px;padding:4px 6px}.discover-form{grid-template-columns:1fr}.discover-form label.full,.discover-form .full{grid-column:auto}.discover-field-error,.discover-form-note{grid-column:auto}}
