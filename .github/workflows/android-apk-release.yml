@@ -58,11 +58,11 @@ jobs:
           test -s "$RUNNER_TEMP/skycall-release.p12"
           chmod 600 "$RUNNER_TEMP/skycall-release.p12"
 
-      - name: Run Android safety checks and tests
-        run: |
-          node scripts/android-release-safety-check.mjs
-          gradle --no-daemon testDebugUnitTest lintDebug
-        working-directory: android
+      - name: Run Android safety checks
+        run: node scripts/android-release-safety-check.mjs
+
+      - name: Run Android tests and lint
+        run: gradle --no-daemon -p android testDebugUnitTest lintDebug
 
       - name: Build signed release APK
         env:
@@ -70,8 +70,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle --no-daemon assembleRelease
-        working-directory: android
+        run: gradle --no-daemon -p android assembleRelease
 
       - name: Verify release APK and record signing certificate
         shell: bash
